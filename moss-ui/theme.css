@@ -1,0 +1,600 @@
+/* MOSS 550W persistent main-interface theme.
+   Loaded after the boot animation CSS, inlined into head. Only visual
+   (color / border / shadow / font / opacity / animation) declarations touch
+   app elements; layout geometry is owned by DSH. Own layers use data-moss-hud-*
+   and data-moss-ambience* prefixes so the boot overlay stays untouched. */
+
+/* ---- own tokens (new prefix; does not collide with [data-moss-boot] vars) ---- */
+html:root {
+  --moss-hud-red: #ff3b30;
+  --moss-hud-red-soft: #ff5a4d;
+  --moss-hud-red-deep: #a11208;
+  --moss-hud-metal: rgba(150, 163, 178, 0.22);
+  --moss-hud-metal-soft: rgba(150, 163, 178, 0.1);
+  --moss-hud-ink: #0b0c0e;
+  --moss-hud-text: #d8dde1;
+  --moss-hud-dim: #8b9298;
+  --moss-hud-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Courier New", monospace;
+  --moss-hud-ui: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "HarmonyOS Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* ---- page base: always dark, never the stock white loading background ---- */
+html:root, html:root body {
+  background-color: #0b0c0e !important;
+  color-scheme: dark !important;
+}
+html:root body {
+  font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "HarmonyOS Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif !important;
+  font-variant-numeric: tabular-nums !important;
+  -webkit-font-smoothing: antialiased;
+}
+/* Sole layout exception: let the ambience layer show through the app. */
+#root { position: relative; z-index: 1; background: transparent !important; }
+
+/* ---- design-token override: body-level + !important beats design-platform.css ---- */
+html:root body, html:root body[data-ds-dark-theme] {
+  /* surfaces */
+  /* DSH paints its full-screen grounds three deep with this token:
+     AppFrame .frame > .centerCol > ConversationRoot .root. Three nested
+     .78-alpha fills multiply the transmitted background down to ~1%, which
+     is why the shader was invisible. Only these grounds go transparent;
+     cards, menus and inputs keep their own glass fills below. */
+  --dsw-alias-bg-base: transparent !important;
+  --dsw-alias-bg-layer-1: rgba(16, 18, 21, .84) !important;
+  --dsw-alias-bg-layer-2: rgba(21, 24, 28, .9) !important;
+  --dsw-alias-bg-layer-3: rgba(28, 31, 36, .94) !important;
+  --dsw-alias-bg-overlay: rgba(24, 26, 30, .96) !important;
+  --dsw-alias-bg-module-platform: rgba(16, 18, 21, .9) !important;
+  --dsw-alias-bg-mask-1: rgba(0, 0, 0, .62) !important;
+  --dsw-alias-bg-mask-2: rgba(0, 0, 0, .3) !important;
+  --dsw-alias-bg-mask-3: rgba(0, 0, 0, .56) !important;
+  --dsw-alias-bg-mask-photo: rgba(5, 6, 7, .92) !important;
+  --dsw-alias-bg-mask-drop: rgba(11, 12, 14, .72) !important;
+  --dsw-alias-bg-multi-select: rgba(161, 18, 8, .14) !important;
+  --dsw-alias-bg-skeleton: rgba(190, 200, 210, .07) !important;
+  --dsw-alias-bg-document-preview: #0e1013 !important;
+  --dsw-alias-bg-presentation-stage: #090a0c !important;
+  --dsw-alias-bg-document-selection: rgba(161, 18, 8, .35) !important;
+  --dsw-alias-card-fill: rgba(18, 20, 23, .9) !important;
+  --dsw-alias-card-fill-hover: rgba(26, 29, 33, .94) !important;
+  --dsw-alias-card-tile-fill: rgba(190, 200, 210, .035) !important;
+  --dsw-alias-hovercard-bg: rgba(18, 20, 23, .96) !important;
+  --dsw-alias-tooltip-bg: rgba(16, 18, 21, .96) !important;
+  --dsw-alias-tooltip-key-bg: rgba(40, 44, 49, .9) !important;
+  --dsw-alias-tooltip-label: #d8dde1 !important;
+  --dsw-alias-toast-bg: rgba(18, 20, 22, .96) !important;
+  --dsw-alias-toast-label: #dfe3e6 !important;
+  --dsw-alias-toast-action: #ff5a4d !important;
+  --dsw-alias-turn-trigger-bg: rgba(28, 31, 36, .8) !important;
+  --dsw-alias-illustration-background: #121416 !important;
+  --dsw-alias-illustration-backing: #171a1e !important;
+  --dsw-alias-illustration-detail: #23272c !important;
+  --dsw-alias-illustration-inset: #1c2025 !important;
+  --dsw-alias-illustration-shadow: #121416 !important;
+  --dsw-alias-illustration-surface: #1c2025 !important;
+  --dsw-menu-surface-fill: rgba(20, 22, 26, .88) !important;
+  --dsw-alias-menu-group-header-fill: rgba(20, 22, 26, .95) !important;
+  --dsw-specific-menu: rgba(20, 22, 26, .88) !important;
+  /* Windows titlebar builds use this token for the full-screen .frame too,
+     so it must stay translucent or it would cover the ambience layer again. */
+  --dsw-specific-sidebar-fill: rgba(13, 15, 17, .42) !important;
+  --dsw-specific-sidebar-nav-item-active: rgba(28, 31, 36, .9) !important;
+  --dsw-specific-sidebar-nav-item-active-accent: rgba(161, 18, 8, .3) !important;
+  --dsw-specific-sidebar-right-flash: #a11208 !important;
+  --dsw-specific-selector: rgba(28, 31, 36, .9) !important;
+  --dsw-specific-tip: rgba(24, 27, 31, .94) !important;
+  --dsw-specific-input-major: rgba(13, 15, 17, .9) !important;
+  --dsw-specific-login-input: rgba(13, 15, 17, .9) !important;
+  --dsw-specific-bubble: rgba(22, 25, 29, .9) !important;
+  --dsw-specific-bubble-highlight: rgba(161, 18, 8, .18) !important;
+  --dsw-specific-guide-hero: rgba(28, 31, 36, .9) !important;
+  /* metallic hairlines */
+  --dsw-alias-border-l1: rgba(150, 163, 178, .08) !important;
+  --dsw-alias-border-l2: rgba(150, 163, 178, .14) !important;
+  --dsw-alias-border-l2-darkmode-thin: rgba(150, 163, 178, .08) !important;
+  --dsw-alias-border-l3: rgba(150, 163, 178, .2) !important;
+  --dsw-alias-border-l4: rgba(150, 163, 178, .3) !important;
+  --dsw-alias-border-inverted: rgba(255, 255, 255, .06) !important;
+  --dsw-alias-border-inverted2: rgba(255, 255, 255, .08) !important;
+  --dsw-alias-border-selected: rgba(255, 59, 48, .55) !important;
+  --dsw-alias-appearance-selected-border: rgba(255, 59, 48, .4) !important;
+  --dsw-alias-button-ghost-active-border: rgba(255, 59, 48, .35) !important;
+  /* brand + readable labels */
+  --dsw-alias-brand-primary: #a11208 !important;
+  --dsw-alias-brand-primary-invert: #f2f4f6 !important;
+  --dsw-alias-brand-primary-new-colorprimary-new-color: #a11208 !important;
+  --dsw-alias-brand-text: #ff5a4d !important;
+  --dsw-alias-label-primary: #d8dde1 !important;
+  --dsw-alias-label-primary-bluish: #d8dde1 !important;
+  --dsw-alias-label-primary-dimmed: #aeb5bb !important;
+  --dsw-alias-label-primary-inverted: #202327 !important;
+  --dsw-alias-label-primary-foreground: #f2f4f6 !important;
+  --dsw-alias-label-on-color: #f2f4f6 !important;
+  --dsw-alias-label-secondary: #9aa2a9 !important;
+  --dsw-alias-label-tertiary: #6f777e !important;
+  --dsw-alias-label-caption: #6f777e !important;
+  --dsw-alias-label-dimmed: #4a5057 !important;
+  --dsw-alias-label-document-preview: #9aa2a9 !important;
+  --dsw-alias-label-shimmer: rgba(216, 221, 225, .16) !important;
+  --dsw-alias-label-deep-diving: #b8554c !important;
+  --dsw-alias-label-deep-diving-shimmer: #d97a70 !important;
+  --dsw-alias-hovercard-label-primary: #d8dde1 !important;
+  --dsw-alias-hovercard-label-secondary: #9aa2a9 !important;
+  --dsw-alias-hovercard-label-tertiary: #6f777e !important;
+  --dsw-alias-menu-icon: #8b9298 !important;
+  --dsw-alias-link: #ff6a60 !important;
+  /* buttons / interactive */
+  --dsw-alias-button-primary-fill: #a11208 !important;
+  --dsw-alias-button-primary-hover: #c11c11 !important;
+  --dsw-alias-button-primary-dimmed: rgba(161, 18, 8, .45) !important;
+  --dsw-alias-button-contrast-fill: #2a2e33 !important;
+  --dsw-alias-button-elevated-fill: rgba(28, 31, 36, .94) !important;
+  --dsw-alias-button-floating-fill: rgba(24, 27, 31, .9) !important;
+  --dsw-alias-button-floating-hover: rgba(36, 40, 45, .95) !important;
+  --dsw-alias-button-ghost-active-fill: rgba(161, 18, 8, .14) !important;
+  --dsw-alias-button-ghost-active-hover: rgba(161, 18, 8, .22) !important;
+  --dsw-alias-button-info-fill: #8f1a10 !important;
+  --dsw-alias-button-info-hover: #a92316 !important;
+  --dsw-alias-button-tool-bar-fill: rgba(48, 52, 58, .6) !important;
+  --dsw-alias-button-tool-bar-hover: rgba(60, 65, 72, .7) !important;
+  --dsw-alias-button-tool-bar-fill-invisible: rgba(31, 31, 31, .36) !important;
+  --dsw-alias-appearance-selected-fill: rgba(161, 18, 8, .14) !important;
+  --dsw-alias-interactive-bg-hover: rgba(255, 59, 48, .07) !important;
+  --dsw-alias-interactive-bg-active: rgba(255, 59, 48, .13) !important;
+  --dsw-alias-interactive-bg-hover-accent: rgba(255, 59, 48, .12) !important;
+  --dsw-alias-interactive-bg-hover-danger: rgba(255, 59, 48, .16) !important;
+  --dsw-alias-interactive-bg-hover-solid: rgba(34, 38, 43, .95) !important;
+  --dsw-alias-json-tree-hover: rgba(255, 59, 48, .06) !important;
+  --dsw-alias-json-tree-icon: #8b9298 !important;
+  --dsw-alias-json-tree-keyword: #c98a86 !important;
+  --dsw-alias-json-tree-number: #9ec5e6 !important;
+  --dsw-alias-json-tree-property: #7fb0c4 !important;
+  --dsw-alias-json-tree-punctuation: #c9ced3 !important;
+  --dsw-alias-json-tree-string: #d99a86 !important;
+  /* markdown / code */
+  --dsw-alias-markdown-code-block: rgba(9, 10, 12, .92) !important;
+  --dsw-alias-markdown-code-block-banner: rgba(22, 25, 29, .95) !important;
+  --dsw-alias-markdown-inline-code: rgba(161, 18, 8, .12) !important;
+  --dsw-alias-markdown-citation: rgba(161, 18, 8, .16) !important;
+  --dsw-alias-markdown-placeholder: rgba(190, 200, 210, .08) !important;
+  --dsw-alias-markdown-tag: rgba(22, 25, 29, .9) !important;
+  --dsw-alias-markdown-code-segment-selected: rgba(161, 18, 8, .18) !important;
+  --dsw-alias-markdown-code-segment-unselected: rgba(22, 25, 29, .8) !important;
+  /* scrollbars */
+  --dsw-alias-scrollbar-bg-l1: rgba(150, 163, 178, .16) !important;
+  --dsw-alias-scrollbar-bg-l2: rgba(150, 163, 178, .26) !important;
+  --dsw-alias-scrollbar-hover-l1: rgba(255, 59, 48, .35) !important;
+  --dsw-alias-scrollbar-hover-l2: rgba(255, 59, 48, .5) !important;
+  /* states */
+  --dsw-alias-state-error-primary: #ff3b30 !important;
+  --dsw-alias-state-error-secondary: #ff5a4d !important;
+  --dsw-alias-state-warn-primary: #d9a441 !important;
+  --dsw-alias-state-warn-secondary: #e0b86a !important;
+  --dsw-alias-state-warn-label: #d9a441 !important;
+  --dsw-alias-state-warn-tertiary: rgba(217, 164, 65, .14) !important;
+  --dsw-alias-state-success-primary: #6fae8a !important;
+  --dsw-alias-state-success-secondary: #86c1a1 !important;
+  --dsw-alias-state-success-tertiary: rgba(111, 174, 138, .14) !important;
+  --dsw-alias-state-done-primary: #9b8fc4 !important;
+  --dsw-alias-state-idle-primary: #5d646b !important;
+  --dsw-alias-state-business-primary: #a11208 !important;
+  --dsw-alias-state-business-tertiary: rgba(161, 18, 8, .16) !important;
+  --dsw-alias-hovercard-state-error: #ff3b30 !important;
+  --dsw-alias-hovercard-state-done: #9b8fc4 !important;
+  --dsw-alias-chart-messages: #a11208 !important;
+  --dsw-alias-chart-system: #6f777e !important;
+  --dsw-alias-chart-tools: #9b8fc4 !important;
+  --dsw-alias-trajectory-accent: #a11208 !important;
+  --dsw-alias-switch-thumb: #c9ced3 !important;
+  --dsw-alias-file-diff-added-bg: rgba(31, 49, 36, .55) !important;
+  --dsw-alias-file-diff-added-gutter: rgba(19, 32, 22, .55) !important;
+  --dsw-alias-file-diff-added-marker: #65c977 !important;
+  --dsw-alias-file-diff-deleted-bg: rgba(60, 31, 27, .55) !important;
+  --dsw-alias-file-diff-deleted-gutter: rgba(40, 19, 14, .55) !important;
+  --dsw-alias-file-diff-deleted-marker: #fa423e !important;
+  --dsw-alias-code-diff-added: rgba(65, 201, 119, .12) !important;
+  --dsw-alias-code-diff-deleted: rgba(250, 66, 62, .12) !important;
+  /* font + radius tokens (best-effort names; small industrial values) */
+  --dsw-font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "HarmonyOS Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif !important;
+  --dsw-font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Courier New", monospace !important;
+  --dsw-radius-4: 2px !important;
+  --dsw-radius-6: 2px !important;
+  --dsw-radius-8: 3px !important;
+  --dsw-radius-12: 4px !important;
+  --dsw-radius-16: 4px !important;
+  --dsw-radius-sm: 2px !important;
+  --dsw-radius-md: 3px !important;
+  --dsw-radius-lg: 4px !important;
+  --dsw-radius-xl: 4px !important;
+}
+
+/* ---- typography: CJK tech sans + latin mono, tabular figures ---- */
+code, pre, kbd, [class*="mono"], [data-moss-hud], [data-moss-hud] * {
+  font-family: var(--moss-hud-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+code, pre, kbd, [class*="mono"] { color: #c9ced3; }
+::selection { background: rgba(161, 18, 8, .5) !important; color: #f2f4f6 !important; }
+
+/* ---- mechanical chamfered buttons + slow scan line ---- */
+button:not([data-moss-hud-toggle]), [role="button"] {
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px) !important;
+  border-radius: 2px !important;
+  background-color: rgba(18, 20, 23, .74) !important;
+  border-color: rgba(150, 163, 178, .24) !important;
+  box-shadow: inset 0 0 0 1px rgba(150, 163, 178, .18), inset 0 0 20px rgba(161, 18, 8, .1) !important;
+  color: var(--moss-hud-text) !important;
+  transition: background-color .45s ease, box-shadow .45s ease, border-color .45s ease, color .45s ease, filter .45s ease !important;
+}
+button:not([data-moss-hud-toggle]):hover, [role="button"]:hover {
+  border-color: rgba(255, 59, 48, .45) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 59, 48, .32), inset 0 0 26px rgba(161, 18, 8, .18) !important;
+  filter: brightness(1.14);
+}
+button:not([data-moss-hud-toggle]):focus-visible, [role="button"]:focus-visible {
+  border-color: rgba(255, 59, 48, .6) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 59, 48, .55), inset 0 0 30px rgba(161, 18, 8, .22) !important;
+  filter: brightness(1.18);
+}
+button:not([data-moss-hud-toggle]):active, [role="button"]:active { filter: brightness(.88); }
+button:not([data-moss-hud-toggle]):disabled, [role="button"][aria-disabled="true"] {
+  opacity: .45 !important;
+  filter: none !important;
+}
+[class*="button"], [class*="btn"] { border-color: rgba(150, 163, 178, .2); }
+
+/* The sweep pseudo covers the nearest positioned ancestor; the button's own
+   clip-path confines it to the chamfered shape, so it reads as one slow scan
+   line crossing each control (or a global scan across all controls). */
+button:not([data-moss-hud-toggle])::before, [role="button"]::before,
+button:not([data-moss-hud-toggle])::after, [role="button"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+}
+button:not([data-moss-hud-toggle])::before, [role="button"]::before {
+  background-image: linear-gradient(180deg, transparent, rgba(255, 59, 48, .13) 46%, rgba(255, 230, 226, .09) 50%, rgba(255, 59, 48, .13) 54%, transparent);
+  background-size: 100% 22px;
+  opacity: .6;
+  animation: moss-btn-sweep 9s linear infinite;
+}
+button:not([data-moss-hud-toggle])::after, [role="button"]::after {
+  background-image: linear-gradient(180deg, transparent, rgba(190, 200, 210, .07) 50%, transparent);
+  background-size: 100% 12px;
+  opacity: .5;
+  animation: moss-btn-sweep 11s linear infinite reverse;
+}
+@keyframes moss-btn-sweep {
+  from { background-position: 0 -24px; }
+  to { background-position: 0 calc(100% + 24px); }
+}
+/* staggered phase so controls do not all light up together */
+button:nth-of-type(3n)::before, [role="button"]:nth-of-type(3n)::before { animation-delay: -3s; }
+button:nth-of-type(3n + 1)::before, [role="button"]:nth-of-type(3n + 1)::before { animation-delay: -6s; }
+button:nth-of-type(4n)::after, [role="button"]:nth-of-type(4n)::after { animation-delay: -5s; }
+button:not([data-moss-hud-toggle]):disabled::before,
+button:not([data-moss-hud-toggle]):disabled::after,
+[role="button"][aria-disabled="true"]::before,
+[role="button"][aria-disabled="true"]::after { animation: none; opacity: 0; }
+
+/* ---- industrial console inputs ---- */
+textarea, input[type="text"], input[type="search"], [contenteditable="true"], [contenteditable=""] {
+  background-color: rgba(9, 10, 12, .72) !important;
+  background-image: linear-gradient(180deg, rgba(255, 59, 48, .32), rgba(161, 18, 8, .04)) !important;
+  background-repeat: no-repeat !important;
+  background-size: 2px 32px !important;
+  background-position: left center !important;
+  border-color: rgba(150, 163, 178, .22) !important;
+  box-shadow: inset 0 0 0 1px rgba(150, 163, 178, .1), inset 0 8px 20px rgba(0, 0, 0, .34) !important;
+  color: #d8dde1 !important;
+  caret-color: #ff3b30 !important;
+  transition: border-color .5s ease, box-shadow .5s ease, background-color .5s ease !important;
+}
+textarea::placeholder, input[type="text"]::placeholder, input[type="search"]::placeholder,
+[contenteditable="true"]:empty::before { color: #5d646b !important; opacity: 1 !important; }
+textarea:focus, input[type="text"]:focus, input[type="search"]:focus,
+[contenteditable="true"]:focus, [contenteditable=""]:focus {
+  border-color: rgba(255, 59, 48, .45) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 59, 48, .34), inset 0 8px 20px rgba(0, 0, 0, .34) !important;
+  animation: moss-input-breathe 7s ease-in-out infinite;
+}
+@keyframes moss-input-breathe {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 59, 48, .28), inset 0 8px 20px rgba(0, 0, 0, .34); }
+  50% { box-shadow: inset 0 0 0 1px rgba(255, 59, 48, .48), inset 0 0 22px rgba(161, 18, 8, .12); }
+}
+/* small red rail / corner tick on the editable surface and its composer */
+[contenteditable="true"]::after, [contenteditable=""]::after, [class*="composer"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-image:
+    linear-gradient(180deg, rgba(255, 59, 48, .3), rgba(161, 18, 8, .04)),
+    linear-gradient(90deg, rgba(255, 59, 48, .32), rgba(255, 59, 48, .32)),
+    linear-gradient(180deg, rgba(255, 59, 48, .32), rgba(255, 59, 48, .32));
+  background-size: 2px 28px, 9px 1px, 1px 9px;
+  background-position: left center, left bottom, left bottom;
+  opacity: .55;
+}
+[class*="composer"] { box-shadow: inset 0 0 0 1px rgba(150, 163, 178, .09); }
+
+/* ---- background layer: under #root, never interactive ---- */
+[data-moss-ambience] {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: #0b0c0e;
+  opacity: 1;
+  filter: none;
+  transition: opacity .8s ease, filter .8s ease;
+}
+[data-moss-ambience-gl] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* integrator: shader peaks ~67/255 even on 'executing'. The app's stacked
+     grounds are now transparent, so keep the canvas at full strength —
+     state rules below still dim the container for quiet reading areas. */
+  opacity: 1;
+  pointer-events: none;
+  transition: opacity .8s ease, filter .8s ease;
+}
+[data-moss-ambience-fallback] { display: none; }
+[data-moss-ambience][data-moss-off] [data-moss-ambience-gl] { display: none; }
+[data-moss-ambience][data-moss-off] [data-moss-ambience-fallback] {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: #0b0c0e;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(148, 163, 184, .04) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, rgba(148, 163, 184, .04) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, rgba(148, 163, 184, .06) 0 1px, transparent 1px 240px),
+    repeating-linear-gradient(90deg, rgba(148, 163, 184, .06) 0 1px, transparent 1px 240px);
+}
+[data-moss-ambience][data-moss-off] [data-moss-ambience-fallback]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 46%, transparent 34%, rgba(0, 0, 0, .38) 100%);
+}
+
+/* ---- HUD decoration layer ---- */
+[data-moss-hud] {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--moss-hud-dim);
+  font-family: var(--moss-hud-mono);
+  font-variant-numeric: tabular-nums;
+  opacity: .9;
+  transition: opacity .8s ease, filter .8s ease;
+}
+[data-moss-hud], [data-moss-hud] * { pointer-events: none; user-select: none; }
+[data-moss-hud] [data-moss-hud-toggle] { pointer-events: auto !important; }
+
+[data-moss-hud-corners] { position: absolute; inset: 0; animation: moss-hud-breathe 11s ease-in-out infinite; }
+[data-moss-hud-cross] {
+  position: absolute;
+  width: clamp(18px, 2.6vmin, 26px);
+  height: clamp(18px, 2.6vmin, 26px);
+  border: 0 solid rgba(255, 59, 48, .42);
+  border-radius: 1px;
+  opacity: .75;
+}
+[data-moss-hud-cross="tl"] { top: 16px; left: 16px; border-top-width: 2px; border-left-width: 2px; }
+[data-moss-hud-cross="tr"] { top: 16px; right: 16px; border-top-width: 2px; border-right-width: 2px; }
+[data-moss-hud-cross="bl"] { bottom: 40px; left: 16px; border-bottom-width: 2px; border-left-width: 2px; }
+[data-moss-hud-cross="br"] { bottom: 40px; right: 16px; border-bottom-width: 2px; border-right-width: 2px; }
+[data-moss-hud-cross="t"], [data-moss-hud-cross="b"], [data-moss-hud-cross="l"], [data-moss-hud-cross="r"] {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  opacity: .4;
+}
+[data-moss-hud-cross="t"]::before, [data-moss-hud-cross="b"]::before,
+[data-moss-hud-cross="l"]::before, [data-moss-hud-cross="r"]::before,
+[data-moss-hud-cross="t"]::after, [data-moss-hud-cross="b"]::after,
+[data-moss-hud-cross="l"]::after, [data-moss-hud-cross="r"]::after {
+  content: "";
+  position: absolute;
+  background: rgba(190, 200, 210, .5);
+}
+[data-moss-hud-cross="t"]::before, [data-moss-hud-cross="b"]::before,
+[data-moss-hud-cross="l"]::before, [data-moss-hud-cross="r"]::before { left: 5px; top: 0; width: 1px; height: 11px; }
+[data-moss-hud-cross="t"]::after, [data-moss-hud-cross="b"]::after,
+[data-moss-hud-cross="l"]::after, [data-moss-hud-cross="r"]::after { left: 0; top: 5px; width: 11px; height: 1px; }
+[data-moss-hud-cross="t"] { top: 13px; left: calc(50% - 5px); }
+[data-moss-hud-cross="b"] { bottom: 36px; left: calc(50% - 5px); }
+[data-moss-hud-cross="l"] { left: 13px; top: calc(50% - 5px); }
+[data-moss-hud-cross="r"] { right: 13px; top: calc(50% - 5px); }
+@keyframes moss-hud-breathe { 0%, 100% { opacity: .6; } 50% { opacity: .95; } }
+
+[data-moss-hud-meta] {
+  position: absolute;
+  top: clamp(24px, 4vmin, 42px);
+  right: clamp(20px, 3.4vmin, 38px);
+  font-size: 10px;
+  letter-spacing: .22em;
+  line-height: 1.8;
+  text-align: right;
+  color: #7a8188;
+  opacity: .38;
+  white-space: pre-line;
+}
+
+[data-moss-hud-lens] {
+  position: absolute;
+  right: clamp(20px, 4vmin, 46px);
+  bottom: clamp(44px, 8vmin, 92px);
+  width: clamp(48px, 7vmin, 84px);
+  height: clamp(48px, 7vmin, 84px);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: .62;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 59, 48, .5) 0 8%, rgba(161, 18, 8, .28) 16%, transparent 38%),
+    radial-gradient(circle at 50% 50%, transparent 56%, rgba(150, 163, 178, .16) 57% 58%, transparent 59%),
+    conic-gradient(from 0deg, rgba(255, 59, 48, .1), rgba(150, 163, 178, .1), rgba(255, 59, 48, .1));
+  color: #9aa2a9;
+  box-shadow: inset 0 0 0 1px rgba(255, 59, 48, .24), 0 0 18px rgba(161, 18, 8, .12);
+  transition: opacity .8s ease, filter .8s ease, box-shadow .8s ease;
+}
+[data-moss-hud-lens] svg { width: 100%; height: 100%; }
+[data-moss-hud-lens-ticks] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: moss-hud-lens-spin 32s linear infinite;
+}
+[data-moss-hud-lens-core] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: moss-hud-lens-pulse 7s ease-in-out infinite;
+}
+[data-moss-hud-lens]::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 59, 48, .34) 0deg 1deg, transparent 1deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 66%, #000 67% 100%);
+  mask: radial-gradient(circle, transparent 66%, #000 67% 100%);
+  animation: moss-hud-lens-spin 28s linear infinite;
+}
+[data-moss-hud-lens]::after {
+  content: "";
+  position: absolute;
+  inset: 38%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 90, 77, .85), rgba(161, 18, 8, .5) 60%, transparent 100%);
+  box-shadow: 0 0 12px rgba(255, 59, 48, .45);
+  animation: moss-hud-lens-pulse 7s ease-in-out infinite;
+}
+@keyframes moss-hud-lens-spin { to { transform: rotate(360deg); } }
+@keyframes moss-hud-lens-pulse { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
+
+/* ---- bottom status bar ---- */
+[data-moss-hud-bar] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 clamp(14px, 3.4vmin, 34px);
+  box-sizing: border-box;
+  background: rgba(9, 10, 12, .82);
+  border-top: 1px solid rgba(150, 163, 178, .18);
+  backdrop-filter: blur(6px);
+  font-size: 10px;
+  letter-spacing: .14em;
+  color: #7a8188;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background-color .8s ease, border-color .8s ease, color .8s ease, opacity .8s ease;
+}
+[data-moss-hud-term] b { color: var(--moss-hud-red-soft); font-weight: 600; }
+[data-moss-hud-sep] { color: rgba(150, 163, 178, .38); }
+[data-moss-hud-state] { color: #9aa2a9; letter-spacing: .16em; transition: color .8s ease; }
+[data-moss-hud-metrics] { color: #6f777e; }
+[data-moss-hud-metrics] b, [data-moss-hud-gpu] { color: #c9ced3; font-weight: 500; }
+[data-moss-hud-clock] { color: #8b9298; margin-left: auto; }
+[data-moss-hud-wave] {
+  width: clamp(90px, 14vw, 220px);
+  height: 14px;
+  overflow: hidden;
+  opacity: .75;
+  flex: 0 1 auto;
+}
+[data-moss-hud-wave] svg { display: block; width: 200%; height: 100%; animation: moss-hud-wave 9s linear infinite; }
+[data-moss-hud-wave] polyline {
+  fill: none;
+  stroke: rgba(255, 59, 48, .5);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+@keyframes moss-hud-wave { to { transform: translateX(-50%); } }
+[data-moss-hud-toggle] {
+  pointer-events: auto !important;
+  box-sizing: border-box;
+  max-height: 20px;
+  padding: 0 8px;
+  line-height: 18px;
+  align-self: center;
+  background: rgba(22, 25, 29, .9);
+  border: 1px solid rgba(150, 163, 178, .28);
+  border-radius: 2px;
+  color: #8b9298;
+  font-family: var(--moss-hud-mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  cursor: pointer;
+  transition: border-color .45s ease, color .45s ease, box-shadow .45s ease;
+}
+[data-moss-hud-toggle]:hover, [data-moss-hud-toggle]:focus-visible {
+  border-color: rgba(255, 59, 48, .6);
+  color: var(--moss-hud-red-soft);
+  box-shadow: inset 0 0 0 1px rgba(255, 59, 48, .3);
+}
+[data-moss-hud-toggle][data-moss-hud-bg="off"] { color: #6f777e; border-color: rgba(150, 163, 178, .2); }
+[data-moss-hud-toggle][data-moss-hud-bg="on"] { border-color: rgba(255, 59, 48, .38); }
+
+/* ---- state-linked smooth responses ---- */
+html[data-moss-state="input"] [data-moss-ambience] { opacity: .9; }
+html[data-moss-state="thinking"] [data-moss-ambience] { opacity: .7; filter: saturate(.85); }
+html[data-moss-state="generating"] [data-moss-ambience] { opacity: .55; filter: saturate(.75); }
+html[data-moss-state="executing"] [data-moss-ambience] { opacity: .78; }
+html[data-moss-state="completed"] [data-moss-ambience] { opacity: .92; }
+html[data-moss-state="thinking"] [data-moss-hud-lens]::before,
+html[data-moss-state="thinking"] [data-moss-hud-lens-ticks] { animation-duration: 14s; }
+html[data-moss-state="generating"] [data-moss-hud-lens]::before,
+html[data-moss-state="generating"] [data-moss-hud-lens-ticks] { animation-duration: 20s; }
+html[data-moss-state="error"] [data-moss-hud-lens-core] { animation-duration: 4.5s; }
+html[data-moss-state="generating"] [data-moss-hud-wave] svg { animation-duration: 14s; }
+html[data-moss-state="executing"] [data-moss-hud-wave] svg { animation-duration: 6s; }
+html[data-moss-state="thinking"] [data-moss-hud-state],
+html[data-moss-state="generating"] [data-moss-hud-state],
+html[data-moss-state="executing"] [data-moss-hud-state] { color: #c9ced3; }
+html[data-moss-state="error"] [data-moss-hud-corners] { animation: moss-hud-alert 4.5s ease-in-out infinite; }
+html[data-moss-state="error"] [data-moss-hud-bar] {
+  border-top-color: rgba(255, 59, 48, .45);
+  background: rgba(24, 11, 10, .86);
+}
+html[data-moss-state="error"] [data-moss-hud-state] { color: var(--moss-hud-red-soft); }
+html[data-moss-state="error"] [data-moss-hud-lens] { box-shadow: inset 0 0 0 1px rgba(255, 59, 48, .5), 0 0 24px rgba(161, 18, 8, .28); }
+html[data-moss-state="error"] [data-moss-ambience] { opacity: .82; filter: saturate(1.1); }
+@keyframes moss-hud-alert { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
+
+/* ---- degradation: static grid, no motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  [data-moss-hud], [data-moss-hud] *, [data-moss-hud] *::before, [data-moss-hud] *::after,
+  [data-moss-ambience], [data-moss-ambience] *, [data-moss-ambience] *::before, [data-moss-ambience] *::after {
+    animation: none !important;
+  }
+  button:not([data-moss-hud-toggle])::before, button:not([data-moss-hud-toggle])::after,
+  [role="button"]::before, [role="button"]::after,
+  textarea:focus, input[type="text"]:focus, input[type="search"]:focus,
+  [contenteditable="true"]:focus, [contenteditable=""]:focus { animation: none; }
+  button:not([data-moss-hud-toggle]), [role="button"],
+  textarea, input[type="text"], input[type="search"], [contenteditable="true"], [contenteditable=""] {
+    transition-duration: .01ms;
+  }
+  [data-moss-ambience][data-moss-off] [data-moss-ambience-fallback] { display: block; opacity: 1; }
+  [data-moss-hud-wave] svg { transform: none; }
+}
+@media (max-height: 520px) {
+  [data-moss-hud-meta], [data-moss-hud-lens] { opacity: .28; }
+}

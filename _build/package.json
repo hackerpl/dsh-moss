@@ -1,0 +1,13 @@
+{
+  "name": "botanic-moss-build",
+  "private": true,
+  "version": "1.0.0",
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "^0.180.0"
+  },
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "terser": "^5.51.4"
+  }
+}

@@ -1,0 +1,20 @@
+# 开发过程临时产物
+debug.log
+*.log
+
+# _scratch：只保留构建所需的启动屏源码
+_scratch/*
+!_scratch/moss-eye/
+_scratch/moss-eye/*
+!_scratch/moss-eye/eye.src.js
+!_scratch/moss-eye/eye.css
+!_scratch/moss-eye/status.src.js
+
+# 构建依赖与生成的预览页
+_build/node_modules/
+_scratch/moss-eye/preview.html
+
+# 编辑器 / 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini

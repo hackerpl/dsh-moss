@@ -1,0 +1,260 @@
+/* MOSS 550W boot overlay — scoped to data-moss attributes plus the two stock-boot rules.
+   No global body or root overrides except the temporary data-moss-appfade hook. */
+
+[data-moss-boot] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: #0b0c0e !important;
+  overflow: hidden;
+  pointer-events: none;
+  color: #dfe3e6;
+  font-family: Montserrat, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --moss-red: #ff3b30;
+  --moss-red-soft: #ff5a4d;
+  --moss-eye-d: min(56vmin, 520px);
+  --moss-corner-inset: 18px;
+  --moss-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Courier New", monospace;
+}
+
+/* ---- stock DSH boot card: hidden while MOSS drives the screen ---- */
+[data-dsh-boot] { background: transparent !important; }
+[data-dsh-boot] > div:first-child { display: none !important; }
+/* fail() sets html[data-moss-failed]: give the screen back to DSH's own failed
+   card (retry / skip / quit stay usable). Higher specificity + !important wins. */
+html[data-moss-failed] [data-dsh-boot] { background: #0b0c0e !important; }
+html[data-moss-failed] [data-dsh-boot] > div:first-child { display: revert !important; }
+
+/* ---- background: engineering grid + faint noise + vignette ---- */
+[data-moss-grid] {
+  position: absolute;
+  inset: 0;
+  background-color: #0b0c0e;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(148, 163, 184, 0.045) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.045) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, rgba(148, 163, 184, 0.07) 0 1px, transparent 1px 240px),
+    repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.07) 0 1px, transparent 1px 240px);
+}
+[data-moss-grid]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 46%, transparent 32%, rgba(0, 0, 0, 0.35) 100%);
+}
+
+/* ---- corner registration brackets (tighten 22px during wake via CSS var) ---- */
+[data-moss-corner] {
+  position: absolute;
+  width: clamp(18px, 3vmin, 28px);
+  height: clamp(18px, 3vmin, 28px);
+  border: 0 solid rgba(255, 59, 48, 0.55);
+}
+[data-moss-corner="tl"] { top: var(--moss-corner-inset, 18px); left: var(--moss-corner-inset, 18px); border-top-width: 2px; border-left-width: 2px; }
+[data-moss-corner="tr"] { top: var(--moss-corner-inset, 18px); right: var(--moss-corner-inset, 18px); border-top-width: 2px; border-right-width: 2px; }
+[data-moss-corner="bl"] { bottom: var(--moss-corner-inset, 18px); left: var(--moss-corner-inset, 18px); border-bottom-width: 2px; border-left-width: 2px; }
+[data-moss-corner="br"] { bottom: var(--moss-corner-inset, 18px); right: var(--moss-corner-inset, 18px); border-bottom-width: 2px; border-right-width: 2px; }
+
+/* ---- small crosshair + marks at edge midpoints ---- */
+[data-moss-cross] { position: absolute; width: 11px; height: 11px; opacity: 0.55; }
+[data-moss-cross]::before,
+[data-moss-cross]::after { content: ""; position: absolute; background: rgba(190, 200, 210, 0.5); }
+[data-moss-cross]::before { left: 5px; top: 0; width: 1px; height: 11px; }
+[data-moss-cross]::after { left: 0; top: 5px; width: 11px; height: 1px; }
+[data-moss-cross="t"] { top: 13px; left: calc(50% - 5px); }
+[data-moss-cross="b"] { bottom: 13px; left: calc(50% - 5px); }
+[data-moss-cross="l"] { left: 13px; top: calc(50% - 5px); }
+[data-moss-cross="r"] { right: 13px; top: calc(50% - 5px); }
+
+/* ---- top-left brand ---- */
+[data-moss-brand] {
+  position: absolute;
+  top: clamp(14px, 3vmin, 28px);
+  left: clamp(16px, 3.4vmin, 34px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+[data-moss-brand-name] {
+  font-size: clamp(14px, 2.1vmin, 18px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #e8eaed;
+}
+[data-moss-brand-badge] {
+  font-size: clamp(8px, 1.2vmin, 10px);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  color: var(--moss-red);
+  border: 1px solid rgba(255, 59, 48, 0.6);
+  border-radius: 2px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+/* ---- center column ---- */
+[data-moss-center] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(7px, 1.5vmin, 13px);
+  will-change: transform, opacity;
+}
+[data-moss-eye] { position: relative; width: var(--moss-eye-d); height: var(--moss-eye-d); }
+[data-moss-gl] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(var(--moss-eye-d) * 2.6);
+  height: calc(var(--moss-eye-d) * 1.06);
+}
+[data-moss-rings] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(var(--moss-eye-d) * 1.7);
+  height: calc(var(--moss-eye-d) * 1.7);
+  overflow: visible;
+}
+
+/* ---- MOSS wordmark / divider / status lines ---- */
+[data-moss-name] {
+  display: flex;
+  gap: 0.5em;
+  margin-top: clamp(4px, 1vmin, 10px);
+  font-size: clamp(18px, 3.4vmin, 30px);
+  font-weight: 600;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: #e8eaed;
+  white-space: nowrap;
+}
+[data-moss-letter] { display: inline-block; }
+[data-moss-divider] {
+  width: min(340px, 64vw);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 59, 48, 0.85), transparent);
+  transform-origin: center;
+}
+[data-moss-zh] {
+  display: flex;
+  align-items: center;
+  min-height: 1.6em;
+  font-size: clamp(13px, 2vmin, 16px);
+  color: #dfe3e6;
+  letter-spacing: 0.06em;
+}
+[data-moss-zh-text] { display: inline-block; }
+[data-moss-cursor] {
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 6px;
+  background: var(--moss-red);
+  box-shadow: 0 0 8px rgba(255, 59, 48, 0.8);
+  animation: moss-blink 0.8s steps(1) infinite;
+}
+@keyframes moss-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+[data-moss-en] {
+  min-height: 1.4em;
+  font-family: var(--moss-mono);
+  font-size: clamp(10px, 1.5vmin, 12px);
+  letter-spacing: 0.24em;
+  color: #8b9298;
+  text-align: center;
+}
+[data-moss-detail] {
+  min-height: 1.3em;
+  font-family: var(--moss-mono);
+  font-size: clamp(9px, 1.3vmin, 11px);
+  letter-spacing: 0.08em;
+  color: #5d646b;
+  text-align: center;
+  max-width: min(560px, 82vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-moss-error] {
+  display: none;
+  font-family: var(--moss-mono);
+  font-size: clamp(10px, 1.5vmin, 12px);
+  line-height: 1.5;
+  color: var(--moss-red-soft);
+  max-width: min(560px, 82vw);
+  text-align: center;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+[data-moss-boot][data-moss-state="failed"] [data-moss-error] { display: block; }
+[data-moss-boot][data-moss-state="failed"] [data-moss-cursor] { animation: none; opacity: 0.4; }
+
+/* ---- bottom bar ---- */
+[data-moss-bottom] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(10px, 2.4vmin, 22px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 clamp(16px, 3.4vmin, 34px);
+  font-family: var(--moss-mono);
+  font-size: clamp(9px, 1.4vmin, 11px);
+  letter-spacing: 0.18em;
+  color: #7a8188;
+  white-space: nowrap;
+}
+[data-moss-term] span { color: var(--moss-red); }
+[data-moss-wave] { width: min(360px, 38vw); height: 22px; overflow: hidden; opacity: 0.85; flex: 0 1 auto; }
+[data-moss-wave] svg { display: block; width: 200%; height: 22px; animation: moss-wave 3.2s linear infinite; }
+@keyframes moss-wave { to { transform: translateX(-50%); } }
+[data-moss-boot][data-moss-boost] [data-moss-wave] { opacity: 1; }
+[data-moss-boot][data-moss-boost] [data-moss-wave] svg { animation-duration: 1.1s; }
+[data-moss-sys] { display: flex; align-items: center; gap: 7px; }
+[data-moss-dot] {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--moss-red);
+  box-shadow: 0 0 8px rgba(255, 59, 48, 0.9);
+  animation: moss-dot 1.6s ease-in-out infinite;
+}
+@keyframes moss-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* ---- SVG/CSS fallback eye (WebGL unavailable) ---- */
+[data-moss-fallback-eye] { display: none; }
+[data-moss-boot][data-moss-mode="fallback"] [data-moss-fallback-eye] { display: block; }
+[data-moss-boot][data-moss-mode="fallback"] [data-moss-gl] { display: none; }
+[data-moss-fb-core] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: moss-fb-breathe 2.5s ease-in-out infinite;
+}
+@keyframes moss-fb-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+
+/* ---- reduced motion: static frame, text still updates ---- */
+@media (prefers-reduced-motion: reduce) {
+  [data-moss-cursor],
+  [data-moss-dot],
+  [data-moss-wave] svg,
+  [data-moss-fb-core] { animation: none !important; }
+  [data-moss-wave] svg { transform: none; }
+  [data-moss-cursor] { opacity: 0.8; }
+}
+
+/* ---- very small windows: keep everything legible ---- */
+@media (max-height: 520px) {
+  [data-moss-cross] { display: none; }
+  [data-moss-center] { gap: 5px; }
+  [data-moss-detail] { display: none; }
+}
