@@ -1,22 +1,30 @@
-/* hud.src.js — MOSS 550W persistent HUD decoration + system-state linkage.
- * Classic script, IIFE, no module syntax, no injected styles, no inline styles.
- * Defines exactly globalThis.__MOSS_HUD__ = { create, setState, dispose }.
- * Consumed globals (all optional): __MOSS_AMBIENCE__ = { create, setState,
- *   setEnabled, isEnabled }; __MOSS_BOOT__ / __MOSS_EYE__ / __MOSS_STATUS__
- * are never touched. Visual styling comes from moss-ui/theme.css.
- * The boot overlay [data-moss-boot] owns the first ~3s; this layer stays
- * hidden until the app has mounted (or a single 8s fallback expires).
+/* MOSS 550W — main interface layer (v2).
+ * Injects the camera-unit hero stage and the floor telemetry strip, and keeps
+ * the stage mounted across SPA navigation. Styling lives in moss-ui/theme.css.
+ * Public contract: globalThis.__MOSS_HUD__ = { create, setState, dispose }.
  */
 (function () {
   'use strict';
 
-  const G = globalThis;
-  const DOC = document;
-  const WIN = window;
-  const SVG_NS = 'http://www.w3.org/2000/svg';
+  var G = globalThis;
+  var DOC = document;
+  var WIN = window;
 
-  // ---------- constants ----------------------------------------------------
-  const STATES = {
+  var created = false;
+  var disposed = false;
+  var statusEl = null;
+  var clockEl = null;
+  var waveEl = null;
+  var sysEl = null;
+  var observer = null;
+  var pollTimer = null;
+  var scanTimer = null;
+  var clockTimer = null;
+  var waveTimer = null;
+  var wavePhase = 0;
+  var reducedMotion = false;
+
+  var STATE_LABELS = {
     idle: 'SYSTEM NOMINAL',
     input: 'INPUT DETECTED',
     thinking: 'NEURAL COMPUTE',
@@ -25,547 +33,411 @@
     completed: 'CYCLE COMPLETE',
     error: 'SYSTEM ALERT'
   };
-  const MIN_DWELL = 300;        // 250-400ms shortest dwell / debounce
-  const TERMINAL_HOLD = 3200;   // 2.5-4s auto return to idle
-  const SCAN_THROTTLE = 500;    // 400-600ms mutation-scan throttle
-  const INPUT_HOLD = 900;       // short 'input' dwell
-  const SEND_HOLD = 1200;       // 'thinking' dwell after a send gesture
-  const EXTERNAL_HOLD = 1200;   // external setState() wins over heuristics
-  const FALLBACK_MS = 8000;     // one-shot boot wait fallback
-  const WAVE_MS = 110;          // 90-140ms polyline refresh
-  const LENS_MS = 42;           // ~24fps low-frequency transform writes
-  const CLOCK_MS = 1000;
-  const TELEMETRY_MS = 1200;
-  const WAVE_W = 360, WAVE_H = 22, WAVE_N = 90;
-  const EDITABLE_SEL = '[contenteditable], textarea, input';
-  const SEND_SEL = '[class*="send"], [aria-label*="发送"], [type="submit"]';
-  const SCAN_SELECTORS = [
-    ['error', '[class*="error"],[class*="failed"],[data-state="error"],[data-state="failed"]'],
-    ['generating', '[class*="generating"],[class*="streaming"],[data-state="generating"],[data-state="streaming"]'],
-    ['executing', '[class*="executing"],[class*="running"],[data-state="executing"],[data-state="running"]'],
-    ['thinking', '[class*="thinking"],[aria-busy="true"],[data-state="thinking"]'],
-    ['executing', '[class*="tool"]'],
-    ['completed', '[class*="complete"],[class*="success"],[data-state="completed"],[data-state="complete"]']
-  ];
-  const IRIS_ID = 'moss-hud-lens-iris';
-  const CORE_ID = 'moss-hud-lens-core-glow';
 
-  // ---------- tiny helpers -------------------------------------------------
   function safe(fn) {
-    return function () { try { return fn.apply(this, arguments); } catch (_) {} };
-  }
-  function el(tag, attrs, parent) {
-    const n = DOC.createElement(tag);
-    if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
-    if (parent) parent.appendChild(n);
-    return n;
-  }
-  function sv(tag, attrs, parent) {
-    const n = DOC.createElementNS(SVG_NS, tag);
-    if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
-    if (parent) parent.appendChild(n);
-    return n;
-  }
-  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
-  function pad2(n) { return n < 10 ? '0' + n : String(n); }
-  function pad3(n) { const s = String(Math.round(n)); return s.length >= 3 ? s : ('000' + s).slice(-3); }
-  let warned = false;
-  function warnOnce(msg) {
-    if (warned) return; warned = true;
-    try { console.warn('[moss-hud] degraded:', msg); } catch (_) {}
-  }
-  function ambience() {
-    try { const a = G.__MOSS_AMBIENCE__; return a && typeof a === 'object' ? a : null; }
-    catch (_) { return null; }
-  }
-  function ambCall(method, args) {
-    try {
-      const a = ambience();
-      if (!a || typeof a[method] !== 'function') return undefined;
-      return a[method].apply(a, args || []);
-    } catch (_) { return undefined; }
+    return function () {
+      try { return fn.apply(this, arguments); } catch (_) { return undefined; }
+    };
   }
 
-  // ---------- instance state -----------------------------------------------
-  let created = false, disposed = false, isReady = false, bodyRetry = 0;
-  let reducedMotion = false, blurred = false;
-  let hudEl = null, stateEl = null, gpuEl = null, memEl = null, netEl = null;
-  let clockEl = null, polyEl = null, toggleEl = null, ticksG = null, coreG = null;
-  let waitObserver = null, rootObserver = null;
-  let rafId = null, stateTimer = null, terminalTimer = null, inputTimer = null;
-  let scanTimer = null, fallbackTimer = null;
-  const timers = new Set();
-  const listeners = [];
+  function qs(sel, root) { return (root || DOC).querySelector(sel); }
 
-  let current = 'idle', pending = null, pendingSource = 'auto';
-  let lastAppliedAt = 0, seq = 0, inputToken = 0;
-  let externalHoldUntil = 0, autoHoldUntil = 0, inputHoldUntil = 0;
-  let ambienceCreated = false, bgOn = null;
-  let gpu = 12, mem = 46, net = 38;
-  let lastWaveAt = 0, lastLensAt = 0, lastClockAt = 0, lastTeleAt = 0;
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
-  // ---------- timer / listener registry ------------------------------------
-  function later(fn, ms) {
-    const id = setTimeout(function () { timers.delete(id); safe(fn)(); }, ms);
-    timers.add(id);
-    return id;
-  }
-  function clearLater(id) {
-    if (id === null || id === undefined) return;
-    try { clearTimeout(id); } catch (_) {}
-    timers.delete(id);
-  }
-  function on(target, type, fn, opts) {
-    try { target.addEventListener(type, fn, opts); listeners.push([target, type, fn, opts]); }
-    catch (_) {}
-  }
-  function stopLoop() {
-    if (rafId !== null) { try { WIN.cancelAnimationFrame(rafId); } catch (_) {} rafId = null; }
-  }
-
-  // ---------- decorative telemetry / waveform ------------------------------
-  function updateClock() {
-    try {
-      const d = new Date();
-      clockEl.textContent = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' +
-        pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) +
-        ':' + pad2(d.getSeconds());
-    } catch (_) {}
-  }
-  function walk(v, step, mid, lo, hi) {
-    return clamp(v + (Math.random() - 0.5) * 2 * step + (mid - v) * 0.06, lo, hi);
-  }
-  function updateTelemetry() {
-    try {
-      gpu = walk(gpu, 4, 24, 4, 82);
-      mem = walk(mem, 2.2, 48, 28, 86);
-      net = walk(net, 7, 40, 2, 128);
-      gpuEl.textContent = pad3(gpu) + '%';
-      memEl.textContent = pad3(mem) + '%';
-      netEl.textContent = pad3(net) + 'Mb/s';
-    } catch (_) {}
-  }
-  /* Deterministic-ish decorative waveform: sine superposition + noise +
-     occasional spike. State changes amplitude/frequency; error gets regular
-     pulses, idle stays calm. This is ornament, NOT real system monitoring. */
-  function wavePoints(ts) {
-    const s = current;
-    const t = ts / 1000;
-    const active = (s === 'generating' || s === 'executing') ? 1.75 :
-      (s === 'thinking' ? 1.35 : (s === 'error' ? 1.2 : (s === 'input' ? 1.12 : 1)));
-    const amp = (s === 'idle' ? 2.3 : 4.4) * active;
-    const f = s === 'idle' ? 0.9 : 1.7;
-    const spikeIdx = Math.random() < 0.04 ? Math.floor(Math.random() * WAVE_N) : -1;
-    const pulse = s === 'error' ? Math.pow(Math.max(0, Math.sin(t * 3.2)), 10) : 0;
-    const parts = [];
-    for (let i = 0; i < WAVE_N; i++) {
-      const x = (i / (WAVE_N - 1)) * WAVE_W;
-      const p = (i / (WAVE_N - 1)) * Math.PI * 2;
-      let y = WAVE_H / 2 +
-        Math.sin(p * f * 2 + t * 1.6) * amp * 0.55 +
-        Math.sin(p * f * 5 - t * 2.3) * amp * 0.30 +
-        Math.sin(p * f * 9 + t * 0.7) * amp * 0.15 +
-        (Math.random() - 0.5) * amp * 0.25;
-      if (i === spikeIdx) y -= amp * 1.7;
-      if (pulse && i % 12 === 0) y -= pulse * amp * 2;
-      parts.push(x.toFixed(1) + ',' + clamp(y, 1, WAVE_H - 1).toFixed(1));
+  /* ---------------------------------------------------------------------
+     Lens artwork: a layered SVG optical unit. Geometry is generated here so
+     the tick marks and iris blades stay perfectly even.
+     --------------------------------------------------------------------- */
+  function buildLensMarkup() {
+    var ticks = '';
+    var i, a, x1, y1, x2, y2, major;
+    for (i = 0; i < 96; i++) {
+      a = (i * 3.75 - 90) * Math.PI / 180;
+      major = i % 8 === 0;
+      x1 = (260 + Math.cos(a) * 170).toFixed(2);
+      y1 = (154 + Math.sin(a) * 170).toFixed(2);
+      x2 = (260 + Math.cos(a) * (major ? 160.5 : 165.5)).toFixed(2);
+      y2 = (154 + Math.sin(a) * (major ? 160.5 : 165.5)).toFixed(2);
+      ticks += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + (major ? 'rgba(225,229,235,.55)' : 'rgba(210,216,225,.26)') + '" stroke-width="' + (major ? '1.05' : '0.65') + '"/>';
     }
-    return parts.join(' ');
-  }
-  function updateWave(ts) {
-    try { polyEl.setAttribute('points', wavePoints(ts)); } catch (_) {}
-  }
-  function updateLens(ts) {
-    const t = ts / 1000;
-    try { ticksG.setAttribute('transform', 'rotate(' + ((t * 6) % 360).toFixed(2) + ')'); }
-    catch (_) {}
-    try { coreG.setAttribute('transform', 'scale(' + (1 + 0.08 * Math.sin(t * 1.4)).toFixed(3) + ')'); }
-    catch (_) {}
-  }
-
-  function frame(ts) {
-    rafId = null;
-    if (disposed || !isReady || DOC.hidden) return;
-    const slow = blurred ? 2 : 1;
-    if (!reducedMotion && ts - lastWaveAt >= WAVE_MS * slow) { lastWaveAt = ts; updateWave(ts); }
-    if (!reducedMotion && ts - lastLensAt >= LENS_MS * slow) { lastLensAt = ts; updateLens(ts); }
-    if (ts - lastClockAt >= CLOCK_MS) { lastClockAt = ts; updateClock(); }
-    if (ts - lastTeleAt >= TELEMETRY_MS * slow) {
-      lastTeleAt = ts; updateTelemetry(); syncBg();
+    var grooves = '';
+    for (i = 0; i < 24; i++) {
+      a = (i * 15 - 90) * Math.PI / 180;
+      x1 = (260 + Math.cos(a) * 128).toFixed(2);
+      y1 = (154 + Math.sin(a) * 128).toFixed(2);
+      x2 = (260 + Math.cos(a) * 121).toFixed(2);
+      y2 = (154 + Math.sin(a) * 121).toFixed(2);
+      grooves += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(8,9,11,.9)" stroke-width="2.4"/><line x1="' + (Number(x1) + 0.8) + '" y1="' + y1 + '" x2="' + (Number(x2) + 0.8) + '" y2="' + y2 + '" stroke="rgba(255,255,255,.13)" stroke-width=".6"/>';
     }
-    ensureLoop();
-  }
-  const loop = safe(frame);
-  function ensureLoop() {
-    if (disposed || !isReady || DOC.hidden || rafId !== null) return;
-    try { rafId = WIN.requestAnimationFrame(loop); } catch (_) { rafId = null; }
-  }
-
-  // ---------- lens badge SVG ------------------------------------------------
-  function buildLens(host) {
-    const svg = sv('svg', { viewBox: '-60 -60 120 120', 'aria-hidden': 'true' }, host);
-    const defs = sv('defs', null, svg);
-    const iris = sv('radialGradient', { id: IRIS_ID }, defs);
-    sv('stop', { offset: '0%', 'stop-color': '#6b0f0a' }, iris);
-    sv('stop', { offset: '55%', 'stop-color': '#2a0706' }, iris);
-    sv('stop', { offset: '100%', 'stop-color': '#080304' }, iris);
-    const glow = sv('radialGradient', { id: CORE_ID }, defs);
-    sv('stop', { offset: '0%', 'stop-color': '#ff6a55' }, glow);
-    sv('stop', { offset: '60%', 'stop-color': '#8e140d' }, glow);
-    sv('stop', { offset: '100%', 'stop-color': '#280605', 'stop-opacity': '0' }, glow);
-
-    // concentric shell
-    sv('circle', { r: '56', fill: 'none', stroke: 'currentColor', 'stroke-width': '1', opacity: '0.32' }, svg);
-    sv('circle', { r: '49', fill: 'none', stroke: 'currentColor', 'stroke-width': '0.7', opacity: '0.22' }, svg);
-
-    // 72 precision ticks in a slowly rotating ring (CSS may also target this)
-    ticksG = sv('g', { 'data-moss-hud-lens-ticks': '' }, svg);
-    for (let i = 0; i < 72; i++) {
-      const a = i * Math.PI / 36;
-      const major = i % 6 === 0;
-      const r1 = major ? 38 : 42, r2 = 46;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      sv('line', {
-        x1: (ca * r1).toFixed(2), y1: (sa * r1).toFixed(2),
-        x2: (ca * r2).toFixed(2), y2: (sa * r2).toFixed(2),
-        stroke: 'currentColor', 'stroke-width': major ? '1.2' : '0.6',
-        opacity: major ? '0.75' : '0.38'
-      }, ticksG);
+    var blades = '';
+    var fills = ['#2a0909', '#160505', '#360c0a', '#100404', '#260808', '#180505'];
+    for (i = 0; i < 12; i++) {
+      blades += '<path d="M0 -45 L0 -118 A118 118 0 0 1 67.1 -97.1 L24 -36 Z" transform="translate(260 154) rotate(' + (i * 30) + ')" fill="' + fills[i % fills.length] + '" stroke="rgba(255,128,112,.07)" stroke-width=".75"/>';
+    }
+    /* diffraction grid inside the front element */
+    var lensGrid = '';
+    for (i = 1; i <= 12; i++) {
+      lensGrid += '<circle cx="260" cy="154" r="' + (i * 9.1).toFixed(1) + '" stroke="rgba(255,72,48,' + (i % 3 === 0 ? '.16' : '.09') + ')" stroke-width=".6"/>';
+    }
+    for (i = 0; i < 48; i++) {
+      a = (i * 7.5 - 90) * Math.PI / 180;
+      x1 = (260 + Math.cos(a) * 20).toFixed(2);
+      y1 = (154 + Math.sin(a) * 20).toFixed(2);
+      x2 = (260 + Math.cos(a) * 112).toFixed(2);
+      y2 = (154 + Math.sin(a) * 112).toFixed(2);
+      lensGrid += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(255,66,44,.05)" stroke-width=".55"/>';
+    }
+    /* machined housing plates, eight sectors with a gap between each */
+    var plates = '';
+    for (i = 0; i < 8; i++) {
+      var c = i * 45 - 90, lo = (c - 15) * Math.PI / 180, hi = (c + 15) * Math.PI / 180;
+      var pt = function (r, ang) { return (260 + Math.cos(ang) * r).toFixed(2) + ' ' + (154 + Math.sin(ang) * r).toFixed(2); };
+      plates += '<path d="M' + pt(139, lo) + ' A139 139 0 0 1 ' + pt(139, hi) + ' L' + pt(126, hi) + ' A126 126 0 0 0 ' + pt(126, lo) + ' Z" fill="url(#ml-plate)" stroke="rgba(220,228,238,.24)" stroke-width=".8"/>';
+      a = c * Math.PI / 180;
+      plates += '<circle cx="' + (260 + Math.cos(a) * 132.5).toFixed(2) + '" cy="' + (154 + Math.sin(a) * 132.5).toFixed(2) + '" r="1.7" fill="#0a0b0d" stroke="rgba(226,232,240,.4)" stroke-width=".55"/>';
     }
 
-    // dark red gradient iris
-    sv('circle', { r: '32', fill: 'url(#' + IRIS_ID + ')', opacity: '0.92' }, svg);
-    sv('circle', { r: '32', fill: 'none', stroke: 'currentColor', 'stroke-width': '0.6', opacity: '0.35' }, svg);
-    sv('circle', { r: '20', fill: 'none', stroke: 'currentColor', 'stroke-width': '0.5', opacity: '0.18' }, svg);
+    return '' +
+      '<div class="moss-hero-art" data-moss-skin="hero" aria-hidden="true">' +
+        '<svg class="moss-lens-svg" viewBox="0 0 520 386" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<defs>' +
+             '<radialGradient id="ml-glow" cx="50%" cy="50%" r="50%">' +
+               '<stop offset="0%" stop-color="#ff4b39" stop-opacity=".28"/>' +
+               '<stop offset="38%" stop-color="#ff2d1e" stop-opacity=".10"/>' +
+               '<stop offset="72%" stop-color="#b91f16" stop-opacity=".035"/>' +
+               '<stop offset="100%" stop-color="#ff2d1e" stop-opacity="0"/>' +
+             '</radialGradient>' +
+             '<linearGradient id="ml-metal" x1="0" y1="0" x2="1" y2="1">' +
+                '<stop offset="0" stop-color="#5b626c"/><stop offset=".10" stop-color="#2b3037"/><stop offset=".25" stop-color="#171a1f"/><stop offset=".42" stop-color="#0a0b0e"/><stop offset=".58" stop-color="#252a31"/><stop offset=".73" stop-color="#14171b"/><stop offset=".88" stop-color="#454c56"/><stop offset="1" stop-color="#0e1013"/>' +
+              '</linearGradient>' +
+              '<linearGradient id="ml-plate" x1="0" y1="0" x2="0" y2="1">' +
+                '<stop offset="0" stop-color="#2c3138"/><stop offset=".45" stop-color="#14171b"/><stop offset="1" stop-color="#0a0c0e"/>' +
+              '</linearGradient>' +
+             '<linearGradient id="ml-metal2" x1="0" y1="1" x2="1" y2="0">' +
+               '<stop offset="0" stop-color="#0b0c0f"/><stop offset=".2" stop-color="#434851"/><stop offset=".38" stop-color="#16181c"/><stop offset=".56" stop-color="#070809"/><stop offset=".78" stop-color="#2d3138"/><stop offset="1" stop-color="#090a0c"/>' +
+             '</linearGradient>' +
+            '<linearGradient id="ml-bevel" x1="0" y1="0" x2="1" y2="1">' +
+              '<stop offset="0" stop-color="#c4cad3" stop-opacity=".85"/><stop offset=".22" stop-color="#68707a" stop-opacity=".25"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".04"/><stop offset=".78" stop-color="#7a838e" stop-opacity=".4"/><stop offset="1" stop-color="#e4e9f0" stop-opacity=".78"/>' +
+            '</linearGradient>' +
+             '<radialGradient id="ml-glass" cx="46%" cy="44%" r="62%">' +
+                '<stop offset="0" stop-color="#ff3a22" stop-opacity=".10"/><stop offset=".26" stop-color="#c1160b" stop-opacity=".06"/><stop offset=".58" stop-color="#200405" stop-opacity=".74"/><stop offset=".86" stop-color="#090607" stop-opacity=".93"/><stop offset="1" stop-color="#0b0506" stop-opacity=".95"/>' +
+             '</radialGradient>' +
+             '<radialGradient id="ml-core" cx="50%" cy="50%" r="50%">' +
+                '<stop offset="0" stop-color="#ffffff"/><stop offset=".05" stop-color="#ffd6cc"/><stop offset=".12" stop-color="#ff2a18"/><stop offset=".24" stop-color="#ff0a00"/><stop offset=".46" stop-color="#ff0500" stop-opacity=".42"/><stop offset=".76" stop-color="#ff0000" stop-opacity=".1"/><stop offset="1" stop-color="#ff0000" stop-opacity="0"/>' +
+             '</radialGradient>' +
+             '<linearGradient id="ml-flare" x1="0" y1="0" x2="1" y2="0">' +
+                '<stop offset="0" stop-color="#ff1500" stop-opacity="0"/><stop offset=".10" stop-color="#ff1500" stop-opacity=".5"/><stop offset=".28" stop-color="#ff1500" stop-opacity=".75"/><stop offset=".47" stop-color="#ff0a00" stop-opacity="1"/><stop offset=".5" stop-color="#ff1806" stop-opacity="1"/><stop offset=".53" stop-color="#ff0a00" stop-opacity="1"/><stop offset=".72" stop-color="#ff1500" stop-opacity=".75"/><stop offset=".90" stop-color="#ff1500" stop-opacity=".5"/><stop offset="1" stop-color="#ff1500" stop-opacity="0"/>' +
+             '</linearGradient>' +
+            '<radialGradient id="ml-sheen" cx="33%" cy="23%" r="82%">' +
+              '<stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset=".28" stop-color="#dbe1ea" stop-opacity=".085"/><stop offset=".58" stop-color="#a8b2c0" stop-opacity=".025"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>' +
+            '</radialGradient>' +
+            '<linearGradient id="ml-rimlight" x1="0" y1="0" x2="1" y2="1">' +
+              '<stop offset="0" stop-color="#ffffff" stop-opacity=".88"/><stop offset=".22" stop-color="#b6c0cc" stop-opacity=".28"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".035"/><stop offset=".76" stop-color="#8e99a8" stop-opacity=".16"/><stop offset="1" stop-color="#eef3f8" stop-opacity=".7"/>' +
+            '</linearGradient>' +
+            '<filter id="ml-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>' +
+            '<filter id="ml-blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.5"/></filter>' +
+             '<clipPath id="ml-glass-clip"><circle cx="260" cy="154" r="118"/></clipPath>' +
+          '</defs>' +
 
-    // breathing core (CSS may also target this)
-    coreG = sv('g', { 'data-moss-hud-lens-core': '' }, svg);
-    sv('circle', { r: '12', fill: 'url(#' + CORE_ID + ')' }, coreG);
-    sv('circle', { r: '4.5', fill: '#ff5a48', opacity: '0.8' }, coreG);
-    sv('circle', { r: '12', fill: 'none', stroke: 'currentColor', 'stroke-width': '0.5', opacity: '0.4' }, coreG);
+          /* atmosphere */
+          '<circle cx="260" cy="154" r="186" fill="url(#ml-glow)"/>' +
+          '<g stroke="rgba(196,202,211,.52)" stroke-width="1" opacity=".9">' +
+            '<path d="M260 -29h-9.5M260 -29v9.5M260 -29h9.5M260 -29v-9.5"/>' +
+            '<path d="M260 315h-9.5M260 315v9.5M260 315h9.5M260 315v-9.5"/>' +
+            '<path d="M88.5 154h-8M88.5 154v8M88.5 154h8M88.5 154v-8"/>' +
+            '<path d="M431 154h-8M431 154v8M431 154h8M431 154v-8"/>' +
+            '<path d="M131 -7h18M131 -7v18M409 -7h-18M409 -7v18M131 286h18M131 286v-18M409 286h-18M409 286v-18"/>' +
+          '</g>' +
 
-    // 8 screws
-    const screws = sv('g', null, svg);
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4 + 0.3;
-      const x = Math.cos(a) * 52, y = Math.sin(a) * 52;
-      sv('circle', { cx: x.toFixed(2), cy: y.toFixed(2), r: '2.6', fill: 'none',
-        stroke: 'currentColor', 'stroke-width': '0.8', opacity: '0.6' }, screws);
-      sv('line', {
-        x1: (x - 1.4).toFixed(2), y1: (y - 1.2).toFixed(2),
-        x2: (x + 1.4).toFixed(2), y2: (y + 1.2).toFixed(2),
-        stroke: 'currentColor', 'stroke-width': '0.6', opacity: '0.45'
-      }, screws);
+          /* outer calibration circle and red arcs */
+          '<circle cx="260" cy="154" r="175" stroke="rgba(225,230,238,.23)" stroke-width=".85" stroke-dasharray="1 6.5" stroke-linecap="round"/>' +
+          '<circle cx="260" cy="154" r="178" stroke="#ff4537" stroke-width="2.4" stroke-linecap="round" pathLength="100" stroke-dasharray="8.2 91.8" transform="rotate(-48 260 154)" filter="url(#ml-blur2)"/>' +
+          '<circle cx="260" cy="154" r="178" stroke="#ff5546" stroke-width="1.9" stroke-linecap="round" pathLength="100" stroke-dasharray="8.2 91.8" transform="rotate(-48 260 154)"/>' +
+          '<circle cx="260" cy="154" r="178" stroke="#ff4537" stroke-width="2.4" stroke-linecap="round" pathLength="100" stroke-dasharray="7.4 92.6" transform="rotate(138 260 154)" filter="url(#ml-blur2)"/>' +
+          '<circle cx="260" cy="154" r="178" stroke="#ff5546" stroke-width="1.9" stroke-linecap="round" pathLength="100" stroke-dasharray="7.4 92.6" transform="rotate(138 260 154)"/>' +
+
+          /* outer housing and machined bevels */
+          '<g transform="translate(260 154) scale(.965) translate(-260 -154)">' +
+          '<circle cx="260" cy="154" r="144" fill="url(#ml-metal)" stroke="rgba(150,158,170,.38)" stroke-width="1.2"/>' +
+          '<circle cx="260" cy="154" r="143.2" fill="url(#ml-sheen)"/>' +
+           '<path d="M124.7 104.8 A144 144 0 0 1 361.8 52.2" stroke="url(#ml-rimlight)" stroke-width="2.1" stroke-linecap="round" opacity=".95"/>' +
+           '<path d="M361.8 255.8 A144 144 0 0 1 222.7 293.1" stroke="url(#ml-rimlight)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>' +
+            '<path d="M170 60 A144 144 0 0 1 300 14" stroke="rgba(240,245,252,.7)" stroke-width="3.2" stroke-linecap="round" opacity=".8"/>' +
+            '<path d="M393.5 100 A144 144 0 0 1 393.5 208" stroke="rgba(214,221,231,.5)" stroke-width="2.4" stroke-linecap="round" opacity=".65"/>' +
+            '<circle cx="260" cy="154" r="141" fill="none" stroke="url(#ml-rimlight)" stroke-width="2.8" pathLength="100" stroke-dasharray="12 88" transform="rotate(-128 260 154)" opacity=".9"/>' +
+            '<circle cx="260" cy="154" r="141" fill="none" stroke="url(#ml-rimlight)" stroke-width="2.2" pathLength="100" stroke-dasharray="7 93" transform="rotate(112 260 154)" opacity=".65"/>' +
+           '<circle cx="260" cy="154" r="142.4" stroke="rgba(255,255,255,.08)" stroke-width=".6"/>' +
+           '<circle cx="260" cy="154" r="140" stroke="url(#ml-bevel)" stroke-width="2.2" opacity=".55"/>' +
+           '<circle cx="260" cy="154" r="135" fill="#0a0b0e" stroke="rgba(255,255,255,.09)" stroke-width=".9"/>' +
+           '<circle cx="260" cy="154" r="131" fill="url(#ml-metal2)" stroke="rgba(190,198,210,.2)" stroke-width="1"/>' +
+          '<g fill="#1a1d22" stroke="rgba(235,240,247,.30)" stroke-width=".55">' +
+            '<circle cx="397" cy="154" r="2.2"/><circle cx="328.5" cy="272.6" r="2.2"/><circle cx="191.5" cy="272.6" r="2.2"/><circle cx="123" cy="154" r="2.2"/><circle cx="191.5" cy="35.4" r="2.2"/><circle cx="328.5" cy="35.4" r="2.2"/>' +
+          '</g>' +
+          '<g fill="rgba(4,5,6,.72)">' +
+            '<circle cx="397" cy="154" r=".9"/><circle cx="328.5" cy="272.6" r=".9"/><circle cx="191.5" cy="272.6" r=".9"/><circle cx="123" cy="154" r=".9"/><circle cx="191.5" cy="35.4" r=".9"/><circle cx="328.5" cy="35.4" r=".9"/>' +
+          '</g>' +
+          '<g>' + ticks + '</g>' +
+          '<g opacity=".9">' + grooves + '</g>' +
+           '<g>' + plates + '</g>' +
+           '<circle cx="260" cy="154" r="121" fill="#07080a" stroke="rgba(255,255,255,.14)" stroke-width=".9"/>' +
+           '<circle cx="260" cy="154" r="116" fill="url(#ml-metal)" stroke="rgba(120,128,140,.28)" stroke-width="1"/>' +
+           '<circle cx="260" cy="154" r="112" stroke="url(#ml-bevel)" stroke-width="2.5" opacity=".6"/>' +
+           '<path d="M154.8 192.3 A112 112 0 0 1 316 57" stroke="url(#ml-rimlight)" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>' +
+           '<path d="M171 79.4 A116 116 0 0 1 349 79.4" stroke="rgba(215,222,232,.5)" stroke-width="3" stroke-linecap="round" opacity=".45"/>' +
+           '<circle cx="260" cy="154" r="105" fill="#08090b" stroke="rgba(255,255,255,.1)" stroke-width="1"/>' +
+           '<circle cx="260" cy="154" r="99" fill="none" stroke="rgba(255,255,255,.09)" stroke-width=".7" stroke-dasharray="34 8 3 8" opacity=".9"/>' +
+           '<circle cx="260" cy="154" r="93" fill="#0b0d10" stroke="rgba(150,158,170,.16)" stroke-width="1.1"/>' +
+
+          /* iris blades behind the front element */
+          '<g clip-path="url(#ml-glass-clip)">' + blades + '</g>' +
+           '<circle cx="260" cy="154" r="118" fill="url(#ml-glass)"/>' +
+           '<g>' + lensGrid + '</g>' +
+           '<circle cx="260" cy="154" r="112" stroke="#ff2312" stroke-width="2.2" opacity=".72" stroke-dasharray="176 527" transform="rotate(45 260 154)"/>' +
+           '<circle cx="260" cy="154" r="112" stroke="#ff3120" stroke-width="4" opacity=".3" filter="url(#ml-blur2)" stroke-dasharray="176 527" transform="rotate(45 260 154)"/>' +
+
+          /* inner red ring and luminous core */
+           '<circle cx="260" cy="154" r="70" stroke="rgba(255,48,30,.2)" stroke-width="1"/>' +
+           '<circle cx="260" cy="154" r="48" stroke="rgba(255,82,66,.2)" stroke-width="1.2"/>' +
+           '<circle cx="260" cy="154" r="39" stroke="#ff2a14" stroke-width="2" opacity=".35" filter="url(#ml-blur2)"/>' +
+           '<circle cx="260" cy="154" r="38.5" stroke="#ff4a34" stroke-width="1.1" opacity=".4"/>' +
+           '<circle cx="260" cy="154" r="46" fill="url(#ml-core)"/>' +
+            '<circle cx="260" cy="154" r="19" fill="#ff0d00" opacity=".62" filter="url(#ml-blur)"/>' +
+            '<circle cx="260" cy="154" r="9" fill="#ff1806" opacity=".9"/>' +
+            '<circle cx="260" cy="154" r="9.5" fill="#ffffff" filter="url(#ml-blur2)"/>' +
+           '<circle cx="260" cy="154" r="8" fill="#ffffff"/>' +
+
+          /* glass reflections */
+          '<g clip-path="url(#ml-glass-clip)">' +
+            '<path d="M203 131 A65 65 0 0 1 237 99" stroke="rgba(255,214,204,.48)" stroke-width="2.4" stroke-linecap="round" filter="url(#ml-blur2)"/>' +
+            '<path d="M198 150 A66 66 0 0 1 209 122" stroke="rgba(255,255,255,.32)" stroke-width="1.2" stroke-linecap="round"/>' +
+            '<path d="M311 186 A66 66 0 0 1 286 210" stroke="rgba(255,102,86,.34)" stroke-width="2" stroke-linecap="round" filter="url(#ml-blur2)"/>' +
+            '<ellipse cx="242" cy="128" rx="18" ry="6" transform="rotate(-36 242 128)" fill="rgba(255,255,255,.09)"/>' +
+            '<g opacity=".76" transform="rotate(14 289 120)">' +
+              '<rect x="282" y="103" width="11" height="17" rx="1.4" fill="rgba(255,226,220,.56)" filter="url(#ml-blur2)"/>' +
+              '<rect x="297" y="108" width="7" height="12" rx="1.2" fill="rgba(255,168,152,.34)" filter="url(#ml-blur2)"/>' +
+              '<rect x="306" y="112" width="4" height="8" rx="1" fill="rgba(255,136,118,.2)"/>' +
+            '</g>' +
+            '<path d="M210 173 A61 61 0 0 0 244 214" stroke="rgba(255,72,56,.22)" stroke-width="1.1" stroke-linecap="round"/>' +
+          '</g>' +
+           '<circle cx="260" cy="154" r="118" stroke="rgba(255,255,255,.24)" stroke-width="1.2"/>' +
+          '</g>' +
+
+           /* anamorphic horizontal flare */
+            '<rect x="0" y="149" width="520" height="10" fill="url(#ml-flare)" opacity=".4" filter="url(#ml-blur)"/>' +
+           '<rect x="0" y="151.5" width="520" height="5" fill="url(#ml-flare)" opacity=".6" filter="url(#ml-blur)"/>' +
+           '<rect x="0" y="153.1" width="520" height="1.9" fill="url(#ml-flare)" opacity="1"/>' +
+           '<rect x="252" y="153.5" width="16" height="1.1" fill="#fff5f1" opacity=".96"/>' +
+
+          /* callout labels */
+          '<g class="moss-anno">' +
+            '<text x="-16" y="35">MOSS 550W</text>' +
+            '<text x="-16" y="49">CAMERA UNIT</text>' +
+            '<path d="M-16 75 H49 L136 108" stroke="rgba(180,187,198,.58)" stroke-width="1" fill="none"/>' +
+            '<circle cx="136" cy="108" r="2" fill="#ff4a3b"/>' +
+            '<text x="477" y="34">F/1.4</text>' +
+            '<text x="477" y="48">50mm</text>' +
+            '<text x="477" y="62">IR+VIS</text>' +
+            '<path d="M477 75 H445 L397 112" stroke="rgba(180,187,198,.58)" stroke-width="1" fill="none"/>' +
+            '<circle cx="397" cy="112" r="2" fill="#ff4a3b"/>' +
+            '<text x="477" y="247">SER. NO.</text>' +
+            '<text x="477" y="261">MOSS-550W-01</text>' +
+            '<path d="M477 239 H447 L404 205" stroke="rgba(180,187,198,.58)" stroke-width="1" fill="none"/>' +
+            '<circle cx="404" cy="205" r="2" fill="#ff4a3b"/>' +
+          '</g>' +
+        '</svg>' +
+        '<div class="moss-wordmark">MOSS</div>' +
+        '<div class="moss-word-rule"></div>' +
+      '</div>';
+  }
+
+  /* ---------------------------------------------------------------------
+     Floor telemetry strip
+     --------------------------------------------------------------------- */
+  /* ---------------------------------------------------------------------
+     Stage instrumentation: corner brackets, registration marks and the
+     SYSTEM ONLINE caption. Purely decorative and never intercepts input.
+     --------------------------------------------------------------------- */
+  function buildStageHud() {
+    var el = DOC.createElement('div');
+    el.className = 'moss-stage-hud';
+    el.setAttribute('data-moss-skin', 'stage');
+    el.setAttribute('aria-hidden', 'true');
+    var bracket = function (cls, d) {
+      return '<svg class="moss-corner ' + cls + '" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="' + d + '" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>';
+    };
+    var plus = function (cls) {
+      return '<svg class="moss-plus ' + cls + '" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 0V12M0 6H12" stroke="currentColor" stroke-width="1.2"/></svg>';
+    };
+    el.innerHTML = '' +
+      bracket('moss-corner-tl', 'M1 23V10L10 1H23') +
+      bracket('moss-corner-bl', 'M1 1V14L10 23H23') +
+      bracket('moss-corner-br', 'M23 1V14L14 23H1') +
+      '<span class="moss-online"><i class="moss-online-dot"></i>SYSTEM ONLINE</span>' +
+      plus('moss-plus-ml') + plus('moss-plus-mr') +
+      plus('moss-plus-bl') + plus('moss-plus-br');
+    return el;
+  }
+
+  function mountStageHud(home) {
+    var el = qs('.moss-stage-hud');
+    if (!el) {
+      el = buildStageHud();
+      DOC.body.appendChild(el);
     }
+    if (el.getAttribute('data-moss-home') !== home) el.setAttribute('data-moss-home', home);
   }
 
-  // ---------- DOM contract --------------------------------------------------
-  function buildHud() {
-    hudEl = el('div', { 'data-moss-hud': '', 'aria-hidden': 'true', hidden: '' }, DOC.body);
-    const corners = el('div', { 'data-moss-hud-corners': '' }, hudEl);
-    ['tl', 'tr', 'bl', 'br'].forEach(function (k) {
-      el('div', { 'data-moss-hud-cross': k }, corners);
-    });
-    el('div', { 'data-moss-hud-meta': '' }, hudEl).textContent =
-      'MOSS 550W / CAMERA UNIT / F 1.4 50mm IR+VIS';
-    buildLens(el('div', { 'data-moss-hud-lens': '' }, hudEl));
-
-    const bar = el('div', { 'data-moss-hud-bar': '' }, hudEl);
-    const term = el('span', { 'data-moss-hud-term': '' }, bar);
-    term.appendChild(DOC.createTextNode('TERMINAL ID '));
-    el('b', null, term).textContent = '550W';
-    el('span', { 'data-moss-hud-sep': '' }, bar).textContent = '|';
-    stateEl = el('span', { 'data-moss-hud-state': '' }, bar);
-    stateEl.textContent = STATES[current] || STATES.idle;
-
-    const metrics = el('span', { 'data-moss-hud-metrics': '' }, bar);
-    metrics.appendChild(DOC.createTextNode('GPU '));
-    gpuEl = el('b', { 'data-moss-hud-gpu': '' }, metrics); gpuEl.textContent = '012%';
-    metrics.appendChild(DOC.createTextNode(' '));
-    el('span', { 'data-moss-hud-sep': '' }, metrics).textContent = '|';
-    metrics.appendChild(DOC.createTextNode(' MEM '));
-    memEl = el('b', { 'data-moss-hud-mem': '' }, metrics); memEl.textContent = '046%';
-    metrics.appendChild(DOC.createTextNode(' '));
-    el('span', { 'data-moss-hud-sep': '' }, metrics).textContent = '|';
-    metrics.appendChild(DOC.createTextNode(' NET '));
-    netEl = el('b', { 'data-moss-hud-net': '' }, metrics); netEl.textContent = '038Mb/s';
-
-    const waveSpan = el('span', { 'data-moss-hud-wave': '' }, bar);
-    const waveSvg = sv('svg', { viewBox: '0 0 360 22', preserveAspectRatio: 'none' }, waveSpan);
-    polyEl = sv('polyline', { points: wavePoints(0) }, waveSvg);
-    clockEl = el('span', { 'data-moss-hud-clock': '' }, bar);
-    clockEl.textContent = '2025-01-27 14:32:08';
-    toggleEl = el('button', {
-      'data-moss-hud-toggle': '', type: 'button',
-      'aria-label': '切换动态背景',
-      'data-moss-hud-bg': bgOn === false ? 'off' : 'on'
-    }, bar);
-    toggleEl.textContent = 'BG';
-    hudEl.setAttribute('data-moss-hud-bg', bgOn === false ? 'off' : 'on');
+  function buildStatusbar() {
+    var el = DOC.createElement('div');
+    el.className = 'moss-statusbar';
+    el.setAttribute('data-moss-skin', 'status');
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '' +
+      '<div class="moss-status-inner">' +
+        '<span class="moss-status-item moss-term">TERMINAL ID <b>550W</b></span>' +
+        '<span class="moss-sep"></span>' +
+        '<span class="moss-status-item moss-sys">SYSTEM NOMINAL</span>' +
+        '<span class="moss-sep moss-metrics-sep"></span>' +
+        '<span class="moss-status-item moss-metrics">' +
+          '<span>GPU <b data-moss-gpu>012%</b></span>' +
+          '<span class="moss-sep"></span>' +
+          '<span>MEM <b data-moss-mem>046%</b></span>' +
+          '<span class="moss-sep"></span>' +
+          '<span>NET <b data-moss-net>038Mb/s</b></span>' +
+        '</span>' +
+        '<span class="moss-sep moss-metrics-sep"></span>' +
+        '<svg class="moss-wave" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"><path d=""/></svg>' +
+        '<span class="moss-sep moss-metrics-sep"></span>' +
+        '<span class="moss-status-item moss-clock"><span data-moss-clock>----</span></span>' +
+      '</div>';
+    return el;
   }
 
-  // ---------- background toggle / ambience integration ---------------------
-  function ensureAmbience() {
-    if (ambienceCreated) return;
-    const a = ambience();
-    if (a && typeof a.create === 'function') { ambCall('create'); ambienceCreated = true; }
-  }
-  function setBgAttr(onFlag) {
-    const v = onFlag ? 'on' : 'off';
-    try { if (toggleEl) toggleEl.setAttribute('data-moss-hud-bg', v); } catch (_) {}
-    try { if (hudEl) hudEl.setAttribute('data-moss-hud-bg', v); } catch (_) {}
-  }
-  function syncBg() {
-    ensureAmbience();                     // late-loading engine is fine
-    const a = ambience();
-    if (!a || typeof a.isEnabled !== 'function') return;
-    let onFlag;
-    try { onFlag = !!a.isEnabled(); } catch (_) { return; }
-    if (onFlag !== bgOn) { bgOn = onFlag; setBgAttr(onFlag); }
-  }
-  function onToggle() {
-    const a = ambience();
-    if (!a || typeof a.setEnabled !== 'function' || typeof a.isEnabled !== 'function') return;
-    let onFlag;
-    try { onFlag = !!a.isEnabled(); } catch (_) { return; }
-    try { a.setEnabled(!onFlag); } catch (_) { /* engine owns localStorage */ }
-    let now = onFlag;
-    try { now = !!a.isEnabled(); } catch (_) {}
-    bgOn = now; setBgAttr(now);           // text stays "BG", attribute drives CSS
+  function tickClock() {
+    if (!clockEl) return;
+    var d = new Date();
+    clockEl.textContent = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
   }
 
-  // ---------- state machine -------------------------------------------------
-  function applyPending(now) {
-    if (pending === null || disposed) return;
-    const name = pending;
-    pending = null;
-    if (name === current) return;
-    current = name;
-    lastAppliedAt = now;
-    try { if (stateEl) stateEl.textContent = STATES[name]; } catch (_) {}
-    ambCall('setState', [name]);
-    clearLater(terminalTimer); terminalTimer = null;
-    if (name === 'completed' || name === 'error') {
-      const mySeq = seq;
-      terminalTimer = later(function () {
-        terminalTimer = null;
-        if (disposed || mySeq !== seq) return;
-        request('idle', 'auto');
-      }, TERMINAL_HOLD);
+  function drawWave() {
+    if (!waveEl) return;
+    var pts = [];
+    var x, y, base, spike, wobble;
+    for (x = 0; x <= 120; x += 1.5) {
+      base = 18 + Math.sin(x * 0.13 + wavePhase * 0.4) * 0.32;
+      spike = Math.exp(-Math.pow((x - 39 - Math.sin(wavePhase * 0.3) * 1.4) / 3.6, 2)) * (11.7 + Math.sin(wavePhase * 1.2) * 0.7)
+            + Math.exp(-Math.pow((x - 48.5) / 4.4, 2)) * 6.8
+            + Math.exp(-Math.pow((x - 24) / 3.2, 2)) * (4.1 + Math.cos(wavePhase * 1.5) * 0.55)
+            + Math.exp(-Math.pow((x - 17) / 2.4, 2)) * 1.7
+            + Math.exp(-Math.pow((x - 72) / 3.7, 2)) * (6.1 + Math.sin(wavePhase * 1.1 + 1) * 0.6)
+            + Math.exp(-Math.pow((x - 82) / 3.2, 2)) * 2.5
+            + Math.exp(-Math.pow((x - 96) / 4.2, 2)) * 2.1
+            + Math.exp(-Math.pow((x - 108) / 4.5, 2)) * 1.1;
+      wobble = Math.sin(x * 0.72 + wavePhase * 1.5) * 0.22;
+      y = Math.max(1.8, Math.min(21.5, base - spike + wobble));
+      pts.push((x === 0 ? 'M' : 'L') + x + ' ' + y.toFixed(2));
     }
-  }
-  function request(name, source) {
-    if (disposed || !Object.prototype.hasOwnProperty.call(STATES, name)) return;
-    const now = Date.now();
-    seq++;
-    pending = name; pendingSource = source;
-    if (source === 'external') externalHoldUntil = now + EXTERNAL_HOLD;
-    const wait = MIN_DWELL - (now - lastAppliedAt);
-    if (wait <= 0) {
-      clearLater(stateTimer); stateTimer = null;
-      applyPending(now);
-    } else if (stateTimer === null) {
-      stateTimer = later(function () { stateTimer = null; applyPending(Date.now()); }, wait);
-    }
-  }
-  function setState(name) { request(name, 'external'); }
-
-  // ---------- heuristic detection ------------------------------------------
-  function noteInput() {
-    const now = Date.now();
-    inputHoldUntil = now + INPUT_HOLD;
-    autoHoldUntil = Math.max(autoHoldUntil, now + INPUT_HOLD);
-    request('input', 'auto');
-    const token = ++inputToken;
-    clearLater(inputTimer);
-    inputTimer = later(function () {
-      inputTimer = null;
-      if (disposed || token !== inputToken) return;
-      if (current === 'input' && pending === null) request('idle', 'auto');
-    }, INPUT_HOLD);
-  }
-  function noteSend() {
-    ++inputToken;                         // invalidate pending input fallback
-    clearLater(inputTimer); inputTimer = null;
-    autoHoldUntil = Date.now() + SEND_HOLD;
-    request('thinking', 'auto');
-  }
-  function onActivity(e) {
-    if (disposed || !isReady || DOC.hidden) return;
-    const t = e.target;
-    const node = t && t.nodeType === 1 ? t : (t && t.parentElement);
-    if (!node || typeof node.closest !== 'function') return;
-    const isEnter = e.type === 'keydown' && (e.key === 'Enter' || e.keyCode === 13);
-    if (isEnter || e.type === 'pointerdown') {
-      if (node.closest(SEND_SEL)) { noteSend(); return; }
-    }
-    if (node.closest(EDITABLE_SEL)) noteInput();
-  }
-  function dataStateValue(v) {
-    const s = String(v || '').toLowerCase();
-    if (/error|fail/.test(s)) return 'error';
-    if (/generat|stream/.test(s)) return 'generating';
-    if (/execut|running|tool/.test(s)) return 'executing';
-    if (/think|busy|pending|load/.test(s)) return 'thinking';
-    if (/complete|success|done/.test(s)) return 'completed';
-    return null;
-  }
-  /* Short-circuit querySelector scan, capped at 200 [data-state] nodes. */
-  function scanState() {
-    const host = DOC.getElementById('root');
-    if (!host) return 'idle';
-    try {
-      // error / failed always wins
-      if (host.querySelector(SCAN_SELECTORS[0][1])) return 'error';
-      const ds = host.querySelectorAll('[data-state]');
-      const n = Math.min(ds.length, 200);
-      const rank = { error: 5, generating: 4, executing: 3, thinking: 2, completed: 1 };
-      let best = 'idle', bestRank = 0;
-      for (let i = 0; i < n; i++) {
-        const mapped = dataStateValue(ds[i].getAttribute('data-state'));
-        if (mapped && rank[mapped] > bestRank) { best = mapped; bestRank = rank[mapped]; }
-      }
-      if (best !== 'idle') return best;
-      for (let i = 0; i < SCAN_SELECTORS.length; i++) {
-        if (host.querySelector(SCAN_SELECTORS[i][1])) return SCAN_SELECTORS[i][0];
-      }
-    } catch (_) {}
-    return 'idle';
-  }
-  function runScan() {
-    scanTimer = null;
-    if (disposed || !isReady || DOC.hidden || blurred) return;
-    const now = Date.now();
-    if (now < externalHoldUntil || now < autoHoldUntil || now < inputHoldUntil) return;
-    if (current === 'completed' || current === 'error') return;  // let terminal hold finish
-    const s = scanState();
-    if (s !== current || pending !== null) request(s, 'auto');
-  }
-  function scheduleScan() {
-    if (scanTimer !== null || disposed || !isReady || DOC.hidden) return;
-    scanTimer = later(runScan, SCAN_THROTTLE);
-  }
-  function attachRootObserver() {
-    try {
-      const host = DOC.getElementById('root');
-      if (!host || typeof MutationObserver !== 'function') return;
-      rootObserver = new MutationObserver(safe(scheduleScan));
-      rootObserver.observe(host, {
-        childList: true, subtree: true, attributes: true,
-        attributeFilter: ['class', 'data-state', 'aria-busy']
-      });
-    } catch (_) { rootObserver = null; }
+    waveEl.setAttribute('d', pts.join(' '));
   }
 
-  // ---------- visibility / focus -------------------------------------------
-  function onVisibility() {
-    if (DOC.hidden) { stopLoop(); clearLater(scanTimer); scanTimer = null; }
-    else { ensureLoop(); scheduleScan(); }
-  }
-  function onBlur() { blurred = true; }
-  function onFocus() { blurred = false; }
-
-  // ---------- boot waiting --------------------------------------------------
-  function bootLayerPresent() {
-    try { return !!DOC.querySelector('[data-moss-boot]'); } catch (_) { return false; }
-  }
-  function appMounted() {
-    try {
-      const host = DOC.getElementById('root');
-      if (!host || !host.children || !host.children.length) return false;
-      for (let i = 0; i < host.children.length; i++) {
-        const c = host.children[i];
-        if (!c.hasAttribute || !c.hasAttribute('data-dsh-boot')) return true;
-      }
-      return false;
-    } catch (_) { return false; }
-  }
-  function checkReady() {
-    if (disposed || isReady || !created) return;
-    if (!bootLayerPresent() && appMounted()) ready();
-  }
-  function installWaitObserver() {
-    try {
-      if (typeof MutationObserver !== 'function') { warnOnce('MutationObserver unavailable'); return; }
-      waitObserver = new MutationObserver(safe(checkReady));
-      waitObserver.observe(DOC.body || DOC.documentElement, { childList: true, subtree: true });
-    } catch (_) { warnOnce('boot wait observer failed'); }
+  function setState(state) {
+    if (!sysEl) return;
+    var key = String(state || 'idle').toLowerCase();
+    sysEl.textContent = STATE_LABELS[key] || STATE_LABELS.idle;
   }
 
-  // ---------- lifecycle -----------------------------------------------------
-  function attachInteractions() {
-    const passiveCapture = { passive: true, capture: true };
-    on(DOC, 'input', safe(onActivity), passiveCapture);
-    on(DOC, 'keydown', safe(onActivity), passiveCapture);
-    on(DOC, 'pointerdown', safe(onActivity), passiveCapture);
-    on(DOC, 'compositionstart', safe(onActivity), passiveCapture);
-    on(toggleEl, 'click', safe(onToggle), { passive: true });
-    on(DOC, 'visibilitychange', safe(onVisibility), { passive: true });
-    on(WIN, 'blur', safe(onBlur), { passive: true });
-    on(WIN, 'focus', safe(onFocus), { passive: true });
-    attachRootObserver();
-  }
-  function ready() {
-    if (isReady || disposed) return;
-    isReady = true;
-    try { if (waitObserver) waitObserver.disconnect(); } catch (_) {}
-    waitObserver = null;
-    clearLater(fallbackTimer); fallbackTimer = null;
-    try { hudEl.removeAttribute('hidden'); } catch (_) {}
-    try { hudEl.setAttribute('data-moss-live', ''); } catch (_) {}
-    ensureAmbience();
-    syncBg();
-    attachInteractions();
-    updateClock();
-    if (reducedMotion) { try { polyEl.setAttribute('points', wavePoints(0)); } catch (_) {} }
-    ensureLoop();
-    scheduleScan();
-  }
-  function create() {
+  /* ---------------------------------------------------------------------
+     Hero mount / SPA reconciliation
+     --------------------------------------------------------------------- */
+  function reconcile() {
     if (disposed) return;
-    if (created) return;
+    var stack = qs('.an3WzG_composerHero');
+    var frame = qs('.mP3x-q_frame');
+    if (frame) {
+      var home = stack ? '1' : '0';
+      if (frame.getAttribute('data-moss-home') !== home) frame.setAttribute('data-moss-home', home);
+      mountStageHud(home);
+    }
+    if (!stack) {
+      var stale = qs('.moss-hero-art');
+      if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+      return;
+    }
+    var art = stack.querySelector(':scope > .moss-hero-art');
+    if (!art) {
+      var holder = DOC.createElement('div');
+      holder.innerHTML = buildLensMarkup();
+      art = holder.firstElementChild;
+      if (art) stack.insertBefore(art, stack.firstChild);
+    }
+    // Match the mock-up copy while keeping the stock animated whale + preview badge.
+    var headline = qs('.WOwLGG_headline', stack);
+    if (headline) {
+      var spans = headline.querySelectorAll('span');
+      for (var i = 0; i < spans.length; i++) {
+        var el = spans[i];
+        if (el.children.length === 0 && el.textContent === '探索未至之境') el.textContent = '探索未知之境';
+      }
+    }
+    var badge = qs('.WOwLGG_previewBadge', stack);
+    if (badge && badge.children.length === 0 && badge.textContent === '预览版') badge.textContent = '探览版';
+  }
+
+  function scheduleScan() {
+    if (disposed || scanTimer) return;
+    scanTimer = setTimeout(function () {
+      scanTimer = null;
+      try { reconcile(); } catch (_) {}
+    }, 70);
+  }
+
+  function mountApp() {
+    if (disposed) return;
+    if (DOC.body) {
+      statusEl = DOC.querySelector('.moss-statusbar');
+      if (!statusEl) {
+        statusEl = buildStatusbar();
+        DOC.body.appendChild(statusEl);
+      }
+      sysEl = statusEl.querySelector('.moss-sys');
+      clockEl = statusEl.querySelector('[data-moss-clock]');
+      waveEl = statusEl.querySelector('.moss-wave path');
+      try { reducedMotion = !!(WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { reducedMotion = false; }
+      tickClock();
+      drawWave();
+      clockTimer = setInterval(tickClock, 1000);
+      if (!reducedMotion) waveTimer = setInterval(function () { wavePhase += 0.24; drawWave(); }, 130);
+      reconcile();
+      try {
+        observer = new MutationObserver(scheduleScan);
+        observer.observe(DOC.body, { childList: true, subtree: true });
+      } catch (_) { observer = null; }
+      pollTimer = setInterval(function () { try { reconcile(); } catch (_) {} }, 900);
+    }
+  }
+
+  function create() {
+    if (created || disposed) return;
     if (!DOC.body) {
-      if (bodyRetry++ < 20) later(function () { if (!disposed && !created) create(); }, 100);
-      else warnOnce('document.body unavailable');
+      setTimeout(function () { if (!created && !disposed) create(); }, 100);
       return;
     }
     created = true;
-    try {
-      reducedMotion = !!(WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    } catch (_) { reducedMotion = false; }
-    try { buildHud(); } catch (_) { warnOnce('HUD build failed'); return; }
-    ensureAmbience();
-    syncBg();
-    checkReady();
-    if (!isReady) {
-      installWaitObserver();
-      fallbackTimer = later(function () {
-        fallbackTimer = null;
-        if (!isReady) { warnOnce('boot wait timed out'); ready(); }
-      }, FALLBACK_MS);
-    }
+    try { mountApp(); } catch (e) { console.warn('[moss-ui] mount failed', e); }
   }
+
   function dispose() {
     if (disposed) return;
-    disposed = true; isReady = false;
-    stopLoop();
-    for (const id of timers) { try { clearTimeout(id); } catch (_) {} }
-    timers.clear();
-    stateTimer = terminalTimer = inputTimer = scanTimer = fallbackTimer = null;
-    const observers = [waitObserver, rootObserver];
-    waitObserver = rootObserver = null;
-    for (let i = 0; i < observers.length; i++) {
-      try { if (observers[i]) observers[i].disconnect(); } catch (_) {}
-    }
-    for (let i = listeners.length - 1; i >= 0; i--) {
-      const l = listeners[i];
-      try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (_) {}
-    }
-    listeners.length = 0;
-    try { if (hudEl && hudEl.parentNode) hudEl.parentNode.removeChild(hudEl); } catch (_) {}
-    hudEl = stateEl = gpuEl = memEl = netEl = clockEl = polyEl = toggleEl = null;
-    ticksG = coreG = null;
-    pending = null; pendingSource = 'auto';
+    disposed = true;
+    if (observer) { try { observer.disconnect(); } catch (_) {} observer = null; }
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    if (waveTimer) { clearInterval(waveTimer); waveTimer = null; }
+    if (statusEl && statusEl.parentNode) statusEl.parentNode.removeChild(statusEl);
+    statusEl = clockEl = waveEl = sysEl = null;
+    var art = qs('.moss-hero-art');
+    if (art && art.parentNode) art.parentNode.removeChild(art);
   }
 
   G.__MOSS_HUD__ = {
