@@ -211,7 +211,7 @@ const head = [
 3. **防重复/防错版本**：`sha256(original) !== oldHash` 就 `throw new Error('original content hash != asar header hash (already patched or different build?)')`。
 4. 参数分支：
    - `--assets-only` → 只 `buildAssets()`，`asar untouched`，退出。
-   - `--revert` → `writeAt(absolute, original)` + `replaceHash(oldHash)` + `verify(original)`。
+   - `--revert` → 从备份文件（`_scratch/asar-backup/web-document.original.js`，回退到 `asar-patch/code/web-document.original.js`）读取原版 8708 字节，校验其 sha256 等于 `patch.json.oldHash`，再 `writeAt(absolute, backup)` + `replaceHash(meta.oldHash)` + `verify(backup)`。**注意**：`original` 和 `oldHash` 这两个变量描述的是"当前 asar 里的内容"，在已打补丁的安装上它们就是补丁版；早期版本直接用它们回滚，结果是把补丁字节原样写回、hash 也不变，是静默空操作。
    - 默认 → `buildAssets()` → `patched = pad(patchModule(original.toString('utf8')), originalLength)` → 写 `web-document.patched.js` 与 `patch.json` → `writeAt(absolute, patched)` → `replaceHash(newHash)` → `verify(patched)`。
 5. `writeAt(position, buffer)`：`fs.openSync(ARCHIVE, 'r+')` + `fs.writeSync(fd, buffer, 0, buffer.length, position)` —— 直接以**外部 Node 进程**打开 app.asar 文件本身，走普通文件系统而非 Electron 的 asar 虚拟层。
 6. `replaceHash(newHash)`（`:143-158`）：重读头部 buffer，用 `indexOf(oldBuf)` 找全部出现位置，逐个 `newBuf.copy(hdr, at)`；**必须恰好 2 处**（`integrity.hash` 和 `integrity.blocks[0]`，因为 8708 字节小于一个 block），否则 `throw new Error('expected 2 header hash occurrences, found ' + count)`；两个十六进制串等长，所以头部长度不变；最后 `writeAt(8, hdr)`。
@@ -227,7 +227,15 @@ const head = [
 & $NODE asar-patch/code/patch.mjs --revert
 ```
 
-把备份的 8708 字节写回 `absolute`，并把头部两处 hash 换回 `oldHash`，然后跑 `verify(original)`。不需要重装 DSH。`moss-boot/` 目录会留着但不再被引用（原版模块不读它）。
+从备份读回原版 8708 字节写回 `absolute`，把头部两处 hash 换回 `patch.json.oldHash`，然后跑 `verify(backup)`。不需要重装 DSH。`moss-boot/` 目录会留着但不再被引用（原版模块不读它）。
+
+验证是否真正回滚（原版 hash `86f314e1...`，补丁版 `2f5b283c...`）：
+
+```powershell
+& $NODE -e "const fs=require('fs'),c=require('crypto');const p='D:/Program Files/DSH NEXT/resources/app.asar';const fd=fs.openSync(p,'r');const sb=Buffer.alloc(8);fs.readSync(fd,sb,0,8,0);const hp=sb.readUInt32LE(4);const hb=Buffer.alloc(hp);fs.readSync(fd,hb,0,hp,8);const j=JSON.parse(hb.toString('utf8',8,8+hb.readUInt32LE(4)));const e=j.files.lib.files['web-document-xDASl_if.js'];const b=Buffer.alloc(e.size);fs.readSync(fd,b,0,e.size,8+hp+Number(e.offset));fs.closeSync(fd);console.log(c.createHash('sha256').update(b).digest('hex'),e.integrity.hash)"
+```
+
+两者应同为 `86f314e1285ca5ada001ec335f4f5a066b77e8b7a242f3a328ba2fa888c92662`。**改的是 Electron 主进程启动时加载的模块，必须重启 DSH 才生效**，单纯刷新窗口不够。
 
 ---
 

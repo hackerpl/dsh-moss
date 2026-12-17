@@ -188,10 +188,26 @@ if (args.has('--assets-only')) {
   process.exit(0);
 }
 if (args.has('--revert')) {
-  writeAt(absolute, original);
-  replaceHash(oldHash);
-  console.log('reverted     : original module + hash restored');
-  verify(original);
+  // `oldHash` and `original` above describe the LIVE (patched) archive, not the
+  // pre-patch state. Revert must use the saved backup + patch.json's oldHash,
+  // otherwise it writes the patched bytes back and is a silent no-op.
+  const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+  const candidates = [backupFile, 'D:/Project/dsh-moss/asar-patch/code/web-document.original.js'];
+  let backup = null, from = '';
+  for (const p of candidates) {
+    if (!fs.existsSync(p)) continue;
+    const b = fs.readFileSync(p);
+    if (b.length === originalLength && crypto.createHash('sha256').update(b).digest('hex') === meta.oldHash) {
+      backup = b;
+      from = p;
+      break;
+    }
+  }
+  if (!backup) throw new Error('original backup not found or hash mismatch (expected ' + meta.oldHash + ')');
+  writeAt(absolute, backup);
+  replaceHash(meta.oldHash);
+  console.log('reverted     : original module + hash restored from', from);
+  verify(backup);
 } else {
   buildAssets();
   const patched = pad(patchModule(original.toString('utf8')), originalLength);
