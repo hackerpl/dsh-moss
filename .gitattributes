@@ -1,0 +1,5 @@
+# core.autocrlf=true 会在检出时把 LF 换成 CRLF，破坏 asar 等长补丁的
+# 精确字节数（web-document.*.js 必须严格为 8708 字节）与 diff 的可用性。
+asar-patch/code/web-document.original.js -text
+asar-patch/code/web-document.patched.js -text
+asar-patch/code/web-document.patch.diff -text
