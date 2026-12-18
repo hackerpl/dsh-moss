@@ -13,7 +13,11 @@ A MOSS-inspired visual theme for DeepSeek Harness (DSH). It turns startup into a
 ├── Releases/                 # 可发布的 npm 包 / DSH bundle（唯一交付目录）
 │   ├── package.json          # @hackerpl/dsh-moss，private: false
 │   ├── cordis.patch.yml      # 插件注册行：name: '@hackerpl/dsh-moss'
-│   ├── index.js              # 生成物：内联 three / gsap 与 host 插件逻辑
+│   ├── index.js              # 生成物：Host half，只管理启动屏补丁的生命周期
+│   ├── client.js             # 生成物：Client half，主题、背景与 HUD（随插件实时启停）
+│   ├── desktop-patch.js      # app.asar 启动屏补丁、校验与还原实现
+│   ├── boot/head.html        # 仅启动屏样式
+│   ├── boot/boot.js          # 仅启动屏机械眼与真实加载状态
 │   ├── icon.svg
 │   ├── locale/{en,zh}.json   # 插件标题、简介、详情页路径
 │   ├── docs/DETAIL.md        # 插件详情页正文
@@ -35,9 +39,9 @@ A MOSS-inspired visual theme for DeepSeek Harness (DSH). It turns startup into a
 - **启动屏**：近黑工程网格、四角定位框、十字标记；three.js 机械眼（金属外壳 / 固定环 / 螺丝 / 光圈叶片 / 凸面玻璃）与 GLSL 红色核心；SVG 刻度、反向双弧、信号波形；`M O S S` 字标 + `TERMINAL ID 550W` + 中英双语状态。
 - **动效**：GSAP Timeline 编排「通电 → 归位 → 点亮 → 自检 → 等待」，约 1.5–2 秒；等待时外环顺时针、内环逆时针旋转，核心呼吸，波形滚动。尊重 `prefers-reduced-motion`。
 - **真实状态联动**：挂钩 `__ModuleLoader__.create()`、`entries.start`、`internal/status` 与 `prefetch`，从 `manifest.plugins` 取真实总数，`active/total` 作为进度；`MutationObserver` 观察 `[data-dsh-boot]` 作为兜底。
-- **常驻主界面**：Three.js GLSL 深空背景、随系统状态（idle/input/thinking/generating/executing/completed/error）变化的 HUD 与信号波形、设计令牌皮肤；只覆盖颜色/边框/阴影/字体/透明度，不碰布局几何。
+- **常驻主界面**：通过真正的 DSH Client 模块挂载 Three.js 背景、随系统状态变化的 HUD 与信号波形、设计令牌皮肤和聊天视觉层；启停插件时由 DSH 的模块图实时挂载或卸载，不写进 `app.asar`。
 - **普通对话页**：只保留一层静态淡背景，不播放动画、不占用 WebGL，文字始终清晰。
-- **零运行时网络请求**：three.js 与 GSAP 已内联进 `Releases/index.js`。
+- **零运行时网络请求**：three.js 与 GSAP 已内联进 `Releases/client.js`。
 
 ## 安装与使用
 
@@ -58,20 +62,37 @@ A MOSS-inspired visual theme for DeepSeek Harness (DSH). It turns startup into a
   npm install @hackerpl/dsh-moss
   ```
 
-启用后重载 Web GUI 窗口：新会话页显示完整动态机械眼与光效，普通对话页保持静态背景。
+启用插件后，主界面主题通过 DSH Client 模块实时加载；关闭插件时主题实时卸载并恢复原版界面，不需要刷新。若是首次加载新的启动屏结构，重载一次 Web GUI 窗口即可看到主题。
 
-> 桌面首帧的 `app.asar` 等长补丁属于旧仓库中的高级可选步骤，**不包含在本 npm 包内**；相关归档已删除，当前不要直接运行补丁脚本。
+> 桌面端加载页由插件自动管理：**启用时**对已安装的 `app.asar` 做等长注入并安装仅含机械眼／加载状态的启动屏资源，**禁用时**恢复首次补丁前保存的原版模块并移除启动屏资源。补丁状态与原始模块备份默认保存在 `~/.dsh/moss-boot-patch/`；本仓库的整包备份仍在 `_scratch/asar-backup/`（被 git 忽略）。
 
-## 构建现状（重要）
+要看到改写后的启动首帧，应在启用插件后**完整退出并重新启动 DSH**；仅刷新窗口只会更新主界面，不会重绘已经加载的启动页。自动补丁需要当前 DSH Host 进程能定位 profile 并写入桌面安装目录；失败时只记录警告，主界面主题仍可使用。
 
-[`Releases/index.js`](Releases/index.js) 是生成物，不要手改。源码仍在 `moss-ui/` 与 `_scratch/moss-eye/`，但 `_build/` 下的脚本是按已删除的旧目录写的，**当前不能原样运行**：
+## 构建与桌面首帧注入
 
-- `_build/build-boot.mjs` 输出仍指向 `botanic-moss/index.js`；
-- `_build/deploy-main-ui.mjs`、`_build/make-preview.mjs` 与 `_scratch/verify-*.mjs` 仍从 `botanic-moss/index.js` 读取；
-- `_build/validate.mjs` 仍检查 `botanic-moss/client.src.js`、`client.js` 等历史文件；
-- `_build/patch-desktop.mjs` 仍引用 `botanic-moss/index.js`，且回退路径依赖已删除的 `asar-patch/code/web-document.original.js`。
+[`Releases/index.js`](Releases/index.js) 是生成物，不要手改。源码在 `moss-ui/` 与 `_scratch/moss-eye/`，在仓库根目录用普通 Node 执行：
 
-若要重新构建，需要先把这些路径改为 `Releases/`，并重新准备补丁备份与回退依据。发布 npm 包本身不依赖这些脚本：`Releases/` 目录已经是可发布状态。
+```powershell
+node _build/build-boot.mjs                   # 源码 → Releases/{index.js,client.js,desktop-patch.js,boot/*}
+node _build/deploy-main-ui.mjs               # 上一步 + 若启动屏已启用则刷新 resources/moss-boot 资源
+node _build/backup-asar.mjs                  # 整包备份已安装 app.asar → _scratch/asar-backup/app.asar.original
+node _build/patch-desktop.mjs                # 手动执行与启用插件相同的启动屏注入（正常无需执行）
+node _build/patch-desktop.mjs --assets-only  # 只刷新 resources/moss-boot 里的 head.html / boot.js，不碰 asar
+node _build/verify-desktop.mjs               # 离线校验补丁后的 serveWebDocument 与首帧资源
+node _build/patch-desktop.mjs --revert       # 手动执行与禁用插件相同的启动屏还原（正常无需执行）
+node _build/restore-asar.mjs                 # 紧急兜底：用整包备份还原 app.asar（原地覆写 + SHA-256 校验）
+```
+
+要点：
+
+- 安装目录按 `D:\Program Files\DSH NEXT` 硬编码；换机器或安装位置需改 `_build/{backup-asar,restore-asar,patch-desktop,verify-desktop}.mjs` 顶部常量。
+- 整包备份约 380 MB，位于 `_scratch/asar-backup/app.asar.original`，元数据在 `app.asar.backup.json`。插件自动补丁另行保存 `module.original`（8708 字节原版模块）与 `state.json` 于 `~/.dsh/moss-boot-patch/`，禁用时按哈希校验后还原，避免整包复制开销。
+- 补丁只原地改写 `lib/web-document-xDASl_if.js`（8708 字节等长）及 asar 头部该文件的 SHA-256，不改归档大小与任何偏移，因此兼容带 asar integrity 校验的安装。
+- `Releases/index.js`（Host half）只负责启动屏补丁的启停；`Releases/client.js`（Client half）承载主界面主题。只有 `Releases/boot/{head.html,boot.js}` 会被复制到 `resources/moss-boot` 并由 `app.asar` 注入，主界面主题永远不写入归档。
+- 禁用插件后，生命周期适配器会在确认 profile 已关闭它后恢复 `app.asar` 并删除 `resources/moss-boot` 资源；当前进程即使还缓存着注入过的 `serveWebDocument`，它读不到 `head.html` 也会停止注入，新窗口同样回到原版加载页。反过来，启用插件时当前进程已经加载了原版模块，新的 MOSS 启动首帧要等下一次完整启动才出现；仅刷新窗口只更新主界面。
+- 正常关机也会触发插件 `dispose`；生命周期适配器会先确认 profile 中该插件确实已被禁用，才会还原本地归档，因此关机不会误还原。
+- DSH 升级或重装会覆盖 `app.asar`：先在未打补丁的新版本上运行 `node _build/backup-asar.mjs --force` 刷新备份；若原版启动屏资源路径或补丁状态失效，可先运行 `node _build/restore-asar.mjs` 或 `node _build/patch-desktop.mjs --revert` 清理，再启用插件让它在干净的归档上重新自动补丁。若宿主模块锚点变化，脚本会明确报错而不会盲写。
+- `_build/build.mjs`、`_build/validate.mjs`、`_build/make-preview.mjs` 等仍引用已删除的旧 `botanic-moss/`、`asar-patch/`，属于遗留脚本，不在首帧注入链路内。
 
 ## 发布 npm
 

@@ -1,40 +1,49 @@
 /**
- * Build the MOSS 550W boot screen + persistent main-UI theme into
- * @local/dsh-moss/index.js.
+ * Build the two separate halves of @hackerpl/dsh-moss:
  *
- * Sources:
- *   _scratch/moss-eye/eye.src.js    (visual engine, by subagent)
- *   _scratch/moss-eye/eye.css       (scoped CSS, by subagent)
- *   _scratch/moss-eye/status.src.js (real status linkage, by subagent)
- *   moss-ui/ambience.src.js         (Three.js GLSL background, by subagent)
- *   moss-ui/hud.src.js              (HUD + state linkage, by subagent)
- *   moss-ui/theme.css               (design-token overrides + UI skin)
- * Deps (bundled, all local): three@0.180, gsap@3.15.1, esbuild.
+ *   boot  -> Releases/boot/{head.html,boot.js} + Releases/desktop-patch.js
+ *            The MOSS 550W mechanical-eye loading screen only. The Host plugin
+ *            installs/removes this Desktop-only patch as it is enabled/disabled.
  *
- * The Host half pushes two `webserver/index-inject` rows: a style row and a
- * classic body script row. The frontend's `mw(rows)` turns those into a
- * <style>/<script> with textContent, so everything must be inline/local.
+ *   UI    -> Releases/index.js + Releases/client.js
+ *            index.js is the Host half and owns ONLY the Desktop boot-patch
+ *            lifecycle. client.js is a real DSH Client module: the main-UI
+ *            theme CSS, WebGL ambience and HUD are mounted in its apply() and
+ *            cleaned up on disposal, so DSH's live plugin graph follows the
+ *            plugin's enabled/disabled state without touching app.asar.
+ *
+ * Sources: _scratch/moss-eye/{eye.src.js,eye.css,status.src.js},
+ *          moss-ui/{ambience.src.js,hud.src.js,theme.css,chat-*},
+ *          design/MOSS-550W-V2.svg (decoration layers only),
+ *          _build/desktop-patch.src.mjs (copied verbatim to Releases).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { chatArt } from './chat-art.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const SRC = ROOT + '\\_scratch\\moss-eye';
-const UI = ROOT + '\\moss-ui';
-const OUT = ROOT + '\\botanic-moss\\index.js';
+const SRC = path.join(ROOT, '_scratch', 'moss-eye');
+const UI = path.join(ROOT, 'moss-ui');
+const OUT = path.join(ROOT, 'Releases');
+const read = (file) => fs.readFileSync(file, 'utf8');
 
-const css = [
-  fs.readFileSync(SRC + '\\eye.css', 'utf8'),
-  fs.readFileSync(UI + '\\theme.css', 'utf8'),
+const eyeCss = read(path.join(SRC, 'eye.css'));
+const themeCss = [
+  read(path.join(UI, 'theme.css')),
+  chatArt(read(path.join(ROOT, 'design', 'MOSS-550W-V2.svg'))),
+  read(path.join(UI, 'chat.css')),
+  read(path.join(UI, 'chat-controls.css')),
+  read(path.join(UI, 'chat-messages.css')),
 ].join('\n');
-const eye = fs.readFileSync(SRC + '\\eye.src.js', 'utf8');
-const status = fs.readFileSync(SRC + '\\status.src.js', 'utf8');
-const ambience = fs.readFileSync(UI + '\\ambience.src.js', 'utf8');
-const hud = fs.readFileSync(UI + '\\hud.src.js', 'utf8');
+const eye = read(path.join(SRC, 'eye.src.js'));
+const status = read(path.join(SRC, 'status.src.js'));
+const ambience = read(path.join(UI, 'ambience.src.js'));
+const optics = read(path.join(UI, 'chat-optics.src.js'));
+const hud = read(path.join(UI, 'hud.src.js'));
 
-const glue = `
+const bootGlue = `
 /* integration glue (lead): mount the eye, then start real-status reporting */
 (() => {
   try {
@@ -43,11 +52,9 @@ const glue = `
       console.warn('[moss-boot] eye engine missing');
       return;
     }
-    /* Desktop first-frame boot (resources/moss-boot/boot.js) runs the SAME
-       bundle before the plugin injections arrive. Never mount a second eye. */
-    if (globalThis.__MOSS_BOOT__ && typeof globalThis.__MOSS_BOOT__.report === 'function') {
-      return;
-    }
+    /* The patched Desktop document loads this bundle once before plugins.
+       Never mount a second eye when plugin rows arrive later. */
+    if (globalThis.__MOSS_BOOT__ && typeof globalThis.__MOSS_BOOT__.report === 'function') return;
     const root = document.getElementById('root') || document.body;
     const api = eye.create(root);
     globalThis.__MOSS_BOOT__ = api;
@@ -63,9 +70,9 @@ const glue = `
 `;
 
 const uiGlue = `
-/* persistent main-UI layer (lead): background + HUD live past the boot screen.
-   Both create() contracts are idempotent and self-contained; if the engine is
-   absent (older asset / stripped build) the theme CSS alone still applies. */
+/* main-UI layer (lead): background + HUD live past the boot screen.
+   The Client module owns this bundle's lifetime through ctx.effect(): the
+   graph unloads it on disable and mounts it again on enable. */
 (() => {
   try {
     globalThis.__MOSS_AMBIENCE__?.create?.();
@@ -76,79 +83,164 @@ const uiGlue = `
 })();
 `;
 
-const entry = [
-  `import * as THREE from 'three';`,
-  `import gsapModule from 'gsap';`,
-  `globalThis.__MOSS_THREE = THREE;`,
-  `globalThis.__MOSS_GSAP = gsapModule && (gsapModule.gsap || gsapModule.default || gsapModule);`,
-  eye,
-  status,
-  ambience,
-  hud,
-  glue,
-  uiGlue,
+async function bundleBoot(entry, sourcefile) {
+  const result = await build({
+    stdin: {
+      contents: [
+        `import * as THREE from 'three';`,
+        `import gsapModule from 'gsap';`,
+        `globalThis.__MOSS_THREE = THREE;`,
+        `globalThis.__MOSS_GSAP = gsapModule && (gsapModule.gsap || gsapModule.default || gsapModule);`,
+        entry,
+      ].join('\n'),
+      resolveDir: path.join(ROOT, '_build'),
+      sourcefile,
+      loader: 'js',
+    },
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: ['es2020'],
+    minify: true,
+    legalComments: 'none',
+    write: false,
+    logLevel: 'warning',
+  });
+  return result.outputFiles[0].text;
+}
+
+function assertSafe(label, text) {
+  if (text.includes('</script')) throw new Error(`[moss-build] ${label} contains a literal </script sequence`);
+  if (text.includes('</style')) throw new Error(`[moss-build] ${label} contains a literal </style sequence`);
+}
+
+// ---- boot-only bundle (the only payload that goes anywhere near app.asar) ----
+const bootScript = await bundleBoot([eye, status, bootGlue].join('\n'), 'moss-eye-entry.js');
+assertSafe('eye.css', eyeCss);
+assertSafe('boot.js', bootScript);
+if (!bootScript.includes('__MOSS_EYE__') || !bootScript.includes('__MOSS_STATUS__')) {
+  throw new Error('[moss-build] boot.js missing eye/status modules');
+}
+for (const forbidden of ['__MOSS_HUD__', '__MOSS_AMBIENCE__', '__MOSS_CHAT_OPTICS__', 'moss-stage-hud']) {
+  if (bootScript.includes(forbidden)) throw new Error(`[moss-build] boot.js unexpectedly contains ${forbidden}`);
+}
+
+const bootHead = [
+  '<style data-moss-head="1">',
+  eyeCss,
+  /* Override loadingStyle()'s #fff so the very first paint is MOSS dark,
+     scoped to the boot phase only (root empty / stock boot card present). */
+  'html:has(#root:empty), html:has([data-dsh-boot]) { color-scheme: dark; background: #0b0c0e !important; }',
+  'body:has(#root:empty), body:has([data-dsh-boot]) { background: #0b0c0e !important; }',
+  '</style>',
+  '<script defer src="/assets/moss-boot.js"></script>',
+  '',
 ].join('\n');
 
-const result = await build({
-  stdin: {
-    contents: entry,
-    resolveDir: ROOT + '\\_build',
-    sourcefile: 'moss-boot-entry.js',
-    loader: 'js',
-  },
-  bundle: true,
-  format: 'iife',
-  platform: 'browser',
-  target: ['es2020'],
-  minify: true,
-  legalComments: 'none',
-  write: false,
-  logLevel: 'warning',
-});
-
-const script = result.outputFiles[0].text;
-
-// Inline <script> safety: textContent-based injection is safe, but the web
-// (non-desktop) path renders rows into HTML, where a literal </script breaks.
-for (const [label, text] of [['css', css], ['script', script]]) {
-  if (text.includes('</script')) {
-    throw new Error(`[moss-boot] ${label} contains a literal </script sequence`);
-  }
+// ---- main-UI bundle: a real DSH Client module, never baked into app.asar ----
+const uiScript = await bundleBoot([ambience, optics, hud, uiGlue].join('\n'), 'moss-ui-entry.js');
+assertSafe('theme.css', themeCss);
+assertSafe('ui.js', uiScript);
+if (!uiScript.includes('__MOSS_HUD__') || !uiScript.includes('__MOSS_AMBIENCE__') || !uiScript.includes('__MOSS_CHAT_OPTICS__')) {
+  throw new Error('[moss-build] UI bundle missing HUD/ambience/chat modules');
 }
-// head.html wraps the CSS in a literal <style> element on the Desktop path.
-if (css.includes('</style')) {
-  throw new Error('[moss-boot] css contains a literal </style sequence');
+for (const forbidden of ['__MOSS_EYE__', '__MOSS_BOOT__']) {
+  if (uiScript.includes(forbidden)) throw new Error(`[moss-build] UI bundle unexpectedly contains ${forbidden}`);
 }
+
+/* DSH's Client module system owns lazy factories. Returning a Cordis plugin
+   whose apply() registers one effect gives us both live enable (mount into the
+   already-open page) and live disable (dispose HUD/ambience, remove our style).
+   The UI bundle itself remains a self-contained classic script. */
+const clientScript = [
+  '/**',
+  ' * @hackerpl/dsh-moss — Web Client half (generated by _build/build-boot.mjs).',
+  ' * Registered as a real DSH Client module; never injected into app.asar.',
+  ' */',
+  'window.__ModuleLoader__.load({',
+  "  id: '@hackerpl/dsh-moss',",
+  '  factory() {',
+  '    return {',
+  '      apply(ctx) {',
+  '        ctx.effect(() => {',
+  '          const style = document.createElement("style");',
+  '          style.setAttribute("data-moss-ui", "1");',
+  '          style.textContent = ' + JSON.stringify(themeCss) + ';',
+  '          document.head.appendChild(style);',
+  '          const G = globalThis;',
+  '          try {',
+  uiScript,
+  '          } catch (error) {',
+  '            console.warn("[moss-ui] client apply failed", error);',
+  '          }',
+  '          const hud = G.__MOSS_HUD__;',
+  '          const optics = G.__MOSS_CHAT_OPTICS__;',
+  '          const ambience = G.__MOSS_AMBIENCE__;',
+  '          return () => {',
+  '            try {',
+  '              if (G.__MOSS_HUD__ === hud) {',
+  '                G.__MOSS_HUD__?.dispose?.();',
+  '                G.__MOSS_HUD__ = undefined;',
+  '                if (G.__MOSS_CHAT_OPTICS__ === optics) G.__MOSS_CHAT_OPTICS__ = undefined;',
+  '              }',
+  '            } catch (error) { console.warn("[moss-ui] HUD dispose failed", error); }',
+  '            try {',
+  '              if (G.__MOSS_AMBIENCE__ === ambience) {',
+  '                G.__MOSS_AMBIENCE__?.dispose?.();',
+  '                G.__MOSS_AMBIENCE__ = undefined;',
+  '              }',
+  '            } catch (error) { console.warn("[moss-ui] ambience dispose failed", error); }',
+  '            try { style.remove(); } catch (_) {}',
+  '          };',
+  '        }, "dsh-moss: main UI");',
+  '      },',
+  '    };',
+  '  },',
+  '});',
+  '',
+].join('\n');
+assertSafe('client.js', clientScript);
+if (!clientScript.includes('__ModuleLoader__.load') || !clientScript.includes('__MOSS_HUD__')) {
+  throw new Error('[moss-build] client.js missing module registration or UI bundle');
+}
+
+// ---- write generated artifacts (all under Releases/, the installed package) ----
+const bootDir = path.join(OUT, 'boot');
+fs.mkdirSync(bootDir, { recursive: true });
+fs.writeFileSync(path.join(bootDir, 'head.html'), bootHead);
+fs.writeFileSync(path.join(bootDir, 'boot.js'), bootScript);
+fs.copyFileSync(path.join(ROOT, '_build', 'desktop-patch.src.mjs'), path.join(OUT, 'desktop-patch.js'));
+fs.writeFileSync(path.join(OUT, 'client.js'), clientScript);
 
 const header = `/**
- * @local/dsh-moss — host half.
+ * @hackerpl/dsh-moss — Host half (generated by _build/build-boot.mjs).
  *
- * Replaces DSH's stock boot screen with the MOSS 550W mechanical-eye screen,
- * then keeps a persistent Three.js ambience layer, MOSS HUD and design-token
- * skin over the real main UI (layout untouched). Rows are pushed through the
- * Host's 'webserver/index-inject' event, so they are applied by the frontend
- * before browser plugins start loading; the real plugin-state events are then
- * observed by the bundled status module.
- *
- * Generated by _build/build-boot.mjs — edit the sources, not this file.
+ * This Host half owns only the Desktop boot-patch lifecycle. The main-UI
+ * theme/ambience/HUD lives in the Client half (client.js), which DSH's module
+ * graph mounts and disposes as the plugin is enabled or disabled. The Desktop
+ * first-frame eye is installed separately in app.asar by desktop-patch.js,
+ * using ONLY the boot-only assets in boot/.
  */
 `;
-
 const body = [
   header,
-  `const BOOT_CSS = ${JSON.stringify(css)};\n`,
-  `const BOOT_SCRIPT = ${JSON.stringify(script)};\n`,
+  `import { activateDesktopBoot } from './desktop-patch.js';`,
   `export function apply(ctx) {`,
-  `  ctx.on('webserver/index-inject', (table) => {`,
-  `    table.push(`,
-  `      { kind: 'style', text: BOOT_CSS },`,
-  `      { kind: 'script', placement: 'body', text: BOOT_SCRIPT },`,
-  `    );`,
+  `  ctx.effect(() => {`,
+  `    const guard = activateDesktopBoot();`,
+  `    return () => { try { guard.dispose(); } catch (error) { console.warn('[moss-desktop] dispose failed', error); } };`,
   `  });`,
   `}`,
 ].join('\n');
+try {
+  await build({ stdin: { contents: body, loader: 'js' }, bundle: false, format: 'esm', write: false, logLevel: 'silent' });
+} catch (error) {
+  throw new Error(`[moss-build] generated index.js is not valid ESM: ${error.message}`);
+}
+fs.writeFileSync(path.join(OUT, 'index.js'), body);
 
-fs.writeFileSync(OUT, body);
-console.log('css bytes      =', Buffer.byteLength(css));
-console.log('script bytes   =', Buffer.byteLength(script));
-console.log('index.js bytes =', Buffer.byteLength(body));
+const kb = (n) => (n / 1024).toFixed(1) + ' KB';
+console.log('boot head.html =', kb(Buffer.byteLength(bootHead)), '(eye.css only)');
+console.log('boot boot.js   =', kb(Buffer.byteLength(bootScript)), '(eye + status only)');
+console.log('client.js      =', kb(Buffer.byteLength(clientScript)), '(theme CSS + ambience + HUD, DSH Client module)');
+console.log('index.js       =', kb(Buffer.byteLength(body)));

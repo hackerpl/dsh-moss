@@ -1,0 +1,326 @@
+/* MOSS-550W-V2 layers 04, 09 and 10. All artwork is behind DSH's own
+   controls. Keep the grid, draggable regions and growing composer intact. */
+.wbbnAa_root[data-moss-chat] {
+  --moss-key: linear-gradient(#686a6b, #44464a 4%, #333438 8%, #1d1e21 60%, #191b1e 94%, #090a0c);
+
+  & .wbbnAa_header:not(.wbbnAa_headerBlank) {
+    --moss-title-h: clamp(54px, 7.5vh, 81px);
+    --moss-tab-h: clamp(34px, 4.5vh, 48px);
+    --moss-key-gap: 10px;
+    position: relative;
+    isolation: isolate;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent !important;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 min(2.2cqi, 24px) auto max(-28px, calc(-1 * var(--moss-split)));
+      height: var(--moss-title-h);
+      z-index: -1;
+      pointer-events: none;
+      background: var(--moss-title-art) center / 100% 100% no-repeat;
+    }
+  }
+  & .wbbnAa_header:not(.wbbnAa_headerBlank) .wbbnAa_headerLeading {
+    padding-inline-start: max(14px, var(--dsh-frame-leading-clearance, 0px));
+    &::after {
+      content: "";
+      width: 35px;
+      height: 23px;
+      margin-right: 15px;
+      transform: skewX(-31deg);
+      background: repeating-linear-gradient(90deg, #ff1921 0 9px, transparent 9px 13px);
+    }
+  }
+  & .wbbnAa_titleRow {
+    min-height: var(--moss-title-h);
+    padding-inline: 0 min(5.3cqi, 59px);
+  }
+  & .wbbnAa_crumbCurrent {
+    color: #faf8f6;
+    font-size: clamp(17px, 2.3cqi, 23.3px);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: .42px;
+    max-width: 28em;
+  }
+  & .wbbnAa_headerActions:not(:empty) {
+    color: #dedddd;
+    &::before { content: ""; width: 1px; height: 22px; background: #626268; }
+    & .hOYqEG_label { color: inherit; font-size: clamp(13px, 1.6cqi, 16.3px); }
+    & .hOYqEG_icon { width: 18px; height: 18px; color: #ff494b; }
+  }
+  & .wbbnAa_headerUtilities { gap: var(--moss-key-gap); }
+  & .wbbnAa_headerCorner { margin-inline: var(--moss-key-gap) 0; }
+  & :is(.wbbnAa_headerUtilities, .wbbnAa_headerCorner) button,
+  & .J4b8pq_row .J4b8pq_add {
+    box-sizing: border-box;
+    corner-shape: bevel;
+    border-radius: 6px !important;
+    border: 1px solid #080809;
+    color: #f1f1f1 !important;
+    background: var(--moss-key) !important;
+    box-shadow: inset 0 1px #737375, 0 1px 0 1px #070708, 0 1px 0 2px #494a4a !important;
+    &:is(:hover:not(:disabled), [aria-expanded="true"], [aria-pressed="true"]) {
+      color: #fff !important;
+      filter: brightness(1.32);
+      border-color: #b84545;
+    }
+  }
+  & :is(.wbbnAa_headerUtilities, .wbbnAa_headerCorner) button {
+    min-width: 43px;
+    height: 38px;
+    & svg { width: 18px; height: 18px; }
+  }
+  & .wbbnAa_headerUtilities .F2K0CW_trigger {
+    background: linear-gradient(#fd333b, #fd333b) center bottom / 16px 2px no-repeat, var(--moss-key) !important;
+  }
+
+  /* The host measures the tab row to decide which views fit. Leave the
+     overflow-menu button in flow and let long labels ellipsize. */
+  & .wbbnAa_tabs {
+    --moss-tab-lip: min(13px, var(--moss-split));
+    margin: 0 0 0 calc(-1 * var(--moss-tab-lip));
+    width: calc(100% + var(--moss-tab-lip) - min(19px, 1.75cqi));
+    padding: 7px 20px 7px 5px;
+    align-items: center;
+    gap: 0 18px;
+    background: var(--moss-tabs-art) center / 100% 100% no-repeat;
+  }
+  & .wbbnAa_viewTabs {
+    gap: 0;
+    max-width: calc(100% - 54px);
+    flex-wrap: nowrap;
+  }
+  & .wbbnAa_tab {
+    min-width: 0;
+    min-height: var(--moss-tab-h);
+    margin: 0;
+    padding: 0 clamp(8px, 2.9cqi, 32px);
+    color: #d0d2d6;
+    font: 400 clamp(14px, 1.6cqi, 17.7px)/1.3 var(--moss-sans);
+    letter-spacing: .8px;
+    & .wbbnAa_tabLabel::before {
+      content: "";
+      display: block;
+      width: clamp(46px, 5.25cqi, 58px);
+      height: 0;
+    }
+    &::after {
+      inset: 30% 0 30% auto;
+      width: 1px;
+      height: auto;
+      transform: skewX(-26deg);
+      background: #4c4d51;
+    }
+    &:has(+ .wbbnAa_tabActive)::after { display: none; }
+    &:hover { color: white; text-shadow: 0 0 10px #ff6c66; }
+  }
+  & .wbbnAa_tabLabel { max-width: clamp(80px, 14cqi, 160px); }
+  & .wbbnAa_tabActive {
+    z-index: 1;
+    color: white;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-shadow: 0 1px 6px #c30a10;
+    &::after {
+      inset: 0 -15% -3px 0;
+      width: auto;
+      transform: none;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        linear-gradient(90deg, transparent, #ff2530 36%, #ffe9ea 52%, #ff1623 66%, transparent) bottom / 100% 3px no-repeat,
+        var(--moss-active-art) top / 100% calc(100% - 3px) no-repeat;
+    }
+  }
+  & .wbbnAa_viewsMore { margin: 0; width: 32px; height: 32px; }
+  & .wbbnAa_viewsMoreActive { color: #ff494b !important; }
+  @container moss-chat (width >= 900px) {
+    & .wbbnAa_viewTabs { max-width: calc(100% - 70px); }
+    & .wbbnAa_tabs::after {
+      content: "";
+      height: 13px;
+      flex: 1 0 0;
+      max-width: 168px;
+      margin-left: auto;
+      transform: skewX(-36deg);
+      background: repeating-linear-gradient(90deg, #a9acae42 0 3px, transparent 3px 9px);
+    }
+  }
+
+  /* The seat is sticky inside the message scroller. Paint its full width
+     below the glass lip, even when the user narrows the editable card. */
+  & .wbbnAa_composerSeat {
+    padding-top: 8px;
+    background: linear-gradient(transparent, #101114 5px);
+  }
+  & .J4b8pq_root:not(.J4b8pq_hero) {
+    padding-bottom: 7px;
+    background: var(--moss-foot-art) center bottom / min(82%, 912px) 10px no-repeat;
+    & .J4b8pq_card:not(.J4b8pq_cardWorkspaceTrigger) {
+      background:
+        radial-gradient(ellipse 170px 60px at 10% 12%, var(--moss-focus, transparent), transparent),
+        var(--moss-tray-art) center / 100% 100% no-repeat !important;
+      padding-block: 23px 18px !important;
+      gap: 6px !important;
+      &:focus-within { --moss-focus: #ff1c2936; }
+      &::before, &::after { content: none !important; }
+      & .J4b8pq_primary {
+        corner-shape: bevel;
+        border-radius: 11px 6px 12px 6px !important;
+        border: 1px solid #833231;
+        background: linear-gradient(#ffaba9 7%, #ff3530 12%, #f2111a 50%, #cd0a13 84%, #76020b) !important;
+        box-shadow: inset 0 0 0 3px #0a0507, inset 0 0 0 4px #ff6265, 0 0 30px #fc0a2266 !important;
+        &:hover:not(:disabled) { filter: brightness(1.24); }
+        &:disabled:not([data-sending]) { opacity: .76; }
+      }
+    }
+    & :is(.J4b8pq_input, .J4b8pq_placeholder) { --moss-input-inset: clamp(18px, 4.8%, 54px); }
+    & .J4b8pq_placeholder { color: #c6c7cb !important; letter-spacing: .4px; }
+    & .J4b8pq_row { padding-inline: clamp(14px, 4%, 45px) clamp(14px, 2.6%, 34px) !important; }
+    & > .J4b8pq_dock {
+      min-height: 33px;
+      flex-wrap: wrap;
+      row-gap: 2px;
+      padding-top: 0;
+      color: #c2c4c8;
+    }
+    & .YE1PLq_track { stroke: #5a5a5e; }
+    & .YE1PLq_fill { stroke: #ff474b; }
+  }
+
+  @container moss-chat (width >= 900px) {
+    @media (height >= 850px) {
+      & .wbbnAa_composerSeat:has(.J4b8pq_root)::before {
+        content: "";
+        position: absolute;
+        inset: auto 20px 23px;
+        height: 20px;
+        pointer-events: none;
+        background: radial-gradient(circle at 2px 2.5px, #060608 1.3px, transparent 1.5px) 0 0 / 7px 7px,
+          radial-gradient(circle at 2px 1.8px, #53575b 1.4px, transparent 1.6px) 0 0 / 7px 7px;
+        mask-image: linear-gradient(90deg, black 8%, transparent 8% 92%, black 92%);
+      }
+      & .J4b8pq_root:not(.J4b8pq_hero) {
+        padding-bottom: 10px;
+        & .J4b8pq_card:not(.J4b8pq_cardWorkspaceTrigger) {
+          padding-block: 31px 23px !important;
+          gap: 4px !important;
+        }
+        & :is(.J4b8pq_input, .J4b8pq_placeholder) { font-size: 1.38em !important; }
+        & > .J4b8pq_dock {
+          min-height: 43px;
+          column-gap: 2.6cqi;
+          & :is(.LzXs9G_pill, .YE1PLq_trigger) {
+            font-size: calc(var(--dsh-content-font-size-secondary, 13px) + 1.5px);
+            color: #c2c4c8;
+            gap: 10px;
+            & svg { width: 18px; height: 18px; }
+          }
+          & > :is(.LzXs9G_anchor, .YE1PLq_root) + :is(.LzXs9G_anchor, .YE1PLq_root) {
+            padding-left: 2.6cqi;
+            background: linear-gradient(#525558, #525558) left center / 1px 14px no-repeat;
+          }
+        }
+      }
+      /* Query the actual tool row here. It can be narrower than the chat
+         panel when a custom conversation width is in effect. */
+      @container (width > 940px) {
+        & .J4b8pq_row .J4b8pq_add {
+          width: 47px;
+          height: 47px;
+          & svg { width: 25px; height: 25px; }
+        }
+        & .J4b8pq_row .J4b8pq_primary {
+          width: 79px;
+          height: 59px;
+          & svg { width: 31px; height: 31px; }
+        }
+        & .J4b8pq_row :is(button, [role="button"]):not(.J4b8pq_primary, .J4b8pq_add) {
+          font-size: calc(var(--dsh-content-font-size, 14px) + 3px) !important;
+        }
+        & .J4b8pq_standardControls { padding-right: 14px; border-right: 1px solid #57585a; }
+      }
+    }
+  }
+  @container moss-chat (width < 820px) {
+    & .wbbnAa_header:not(.wbbnAa_headerBlank) { --moss-title-h: 55px; --moss-tab-h: 34px; --moss-key-gap: 7px; }
+    & .wbbnAa_header:not(.wbbnAa_headerBlank) .wbbnAa_headerLeading::after {
+      width: 22px; height: 16px; margin-right: 6px;
+    }
+    & :is(.wbbnAa_headerUtilities, .wbbnAa_headerCorner) button { min-width: 30px; height: 30px; }
+    & .wbbnAa_headerUtilities { margin-left: 12px; }
+    & .wbbnAa_titleRow { padding-right: 16px; }
+  }
+  @container moss-chat (width < 520px) {
+    & .wbbnAa_header:not(.wbbnAa_headerBlank) .wbbnAa_headerLeading::after,
+    & .wbbnAa_headerActions:not(:empty)::before { display: none; }
+    & .wbbnAa_titleRow { padding-right: 8px; }
+    & .wbbnAa_crumbCurrent { font-size: 14px; }
+    & .wbbnAa_header:not(.wbbnAa_headerBlank) { --moss-key-gap: 5px; }
+    & .wbbnAa_headerUtilities { margin-left: 5px; }
+    & .J4b8pq_root:not(.J4b8pq_hero) > .J4b8pq_dock { column-gap: 4px; }
+  }
+  @media (height < 600px) {
+    & .J4b8pq_root:not(.J4b8pq_hero) .J4b8pq_card:not(.J4b8pq_cardWorkspaceTrigger) {
+      padding-block: 16px 13px !important;
+      gap: 2px !important;
+      & .J4b8pq_input { min-height: 32px !important; }
+    }
+  }
+}
+
+/* The WebGL stage owns the clock and motion policy. Position glints on
+   their live controls so they also follow a growing draft or another tab. */
+.wbbnAa_root[data-moss-chat][data-moss-chat-motion] {
+  --moss-glint: radial-gradient(6px 4px, #fff7ea, transparent),
+    radial-gradient(22px 16px, #ff625f, #ff232975 45%, transparent);
+  & .wbbnAa_tabActive::before {
+    content: "";
+    position: absolute;
+    inset: auto -15% -17px 0;
+    height: 32px;
+    pointer-events: none;
+    background: var(--moss-glint);
+    animation: moss-tab-glint 4s linear infinite;
+  }
+  & .J4b8pq_root:not(.J4b8pq_hero) .J4b8pq_card:not(.J4b8pq_cardWorkspaceTrigger)::before {
+    content: "" !important;
+    inset: 11.8% auto auto 2.23% !important;
+    width: 12.33% !important;
+    height: 23% !important;
+    clip-path: none !important;
+    background: var(--moss-glint) !important;
+    animation: moss-tray-glint 4s linear infinite;
+  }
+  & .wbbnAa_composerSeat:has(.J4b8pq_root)::after {
+    content: "";
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: min(19.5%, 214px);
+    height: 3px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 12%, #ff1425c9, transparent 88%);
+    animation: moss-foot-glint 4s ease-in-out -2s infinite alternate;
+  }
+}
+@keyframes moss-tab-glint {
+  0%, 2.5% { opacity: 0; transform: translateX(-48%); }
+  9%, 31% { opacity: 1; }
+  37%, 100% { opacity: 0; transform: translateX(48%); }
+}
+@keyframes moss-tray-glint {
+  0%, 39% { opacity: 0; transform: translate(-50%, 50%); }
+  45% { opacity: 1; transform: translate(-50%, -7%); }
+  48.5% { transform: translate(-38.4%, -50%); }
+  68% { opacity: 1; }
+  73.5%, 100% { opacity: 0; transform: translate(50%, -50%); }
+}
+@keyframes moss-foot-glint {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}

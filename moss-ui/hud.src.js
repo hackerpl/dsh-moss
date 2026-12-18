@@ -23,7 +23,10 @@
   var waveTimer = null;
   var wavePhase = 0;
   var reducedMotion = false;
-  var staticEyeURI = null;
+  var chat = null;
+  var originalDarkTheme = null;
+  var originalDarkThemeRead = false;
+  var rewrittenHeadlines = [];
 
   var STATE_LABELS = {
     idle: 'SYSTEM NOMINAL',
@@ -272,56 +275,81 @@
     sysEl.textContent = STATE_LABELS[key] || STATE_LABELS.idle;
   }
 
-  /* A single decoded SVG image is used for ordinary conversations. It keeps
-     the new-session optics but carries no DOM sub-tree, no WebGL context and
-     no animation loop. The URI is built once and reused across SPA mounts. */
-  function getStaticEyeURI() {
-    if (staticEyeURI !== null) return staticEyeURI;
-    var holder = DOC.createElement('div');
-    holder.innerHTML = buildLensMarkup();
-    var svg = holder.querySelector('svg');
-    if (!svg) { staticEyeURI = ''; return staticEyeURI; }
-    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    svg.setAttribute('width', '640');
-    svg.setAttribute('height', '378');
-    var anno = svg.querySelector('.moss-anno');
-    if (anno && anno.parentNode) anno.parentNode.removeChild(anno);
-    var wordmark = svg.querySelector('g[transform="translate(-120 155)"]');
-    if (wordmark && wordmark.parentNode) wordmark.parentNode.removeChild(wordmark);
-    staticEyeURI = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.outerHTML);
-    return staticEyeURI;
-  }
-
   function findChatRoot() {
-    return qs('.wbbnAa_root[data-phase="active"]:not(:has(.wbbnAa_embeddedBody)),' +
-      '.wbbnAa_root[data-phase="settling"]:not(:has(.wbbnAa_embeddedBody))');
+    const root = qs('.wbbnAa_root:is([data-phase="active"],[data-phase="settling"])');
+    const body = root && qs('.wbbnAa_body:not(.wbbnAa_embeddedBody)', root);
+    if (!body) return null;
+    // DSH reuses this same shell for traces, context inspectors and other
+    // full-width views. Only take space for optics in the transcript.
+    const tabs = qs('.wbbnAa_viewTabs', root);
+    // The chat tab is pinned first. During loading it is available before
+    // the virtualized list, so opening a conversation need not shift twice.
+    if (tabs && !qs('.wbbnAa_tabActive:first-child', tabs)) return null;
+    if (!tabs && qs('.wbbnAa_viewArea', body) &&
+        !qs('._8QPTvG_frame, [data-slot="conversation.chat.flow"]', body)) return null;
+    return root;
   }
 
-  function removeStaticEyeExcept(root) {
-    var eyes = DOC.querySelectorAll('.moss-static-eye');
-    for (var i = 0; i < eyes.length; i++) {
-      if (!root || !root.contains(eyes[i])) {
-        if (eyes[i].parentNode) eyes[i].parentNode.removeChild(eyes[i]);
-      }
+  function detachChat() {
+    if (!chat) return;
+    const { root, stage, observer, optics, raf } = chat;
+    chat = null;
+    observer.disconnect();
+    if (raf) cancelAnimationFrame(raf);
+    try { optics?.dispose(); } catch (_) {}
+    stage.remove();
+    root.removeAttribute('data-moss-chat');
+    root.removeAttribute('data-moss-chat-motion');
+    root.style.removeProperty('--moss-split');
+  }
+
+  function setChat(root) {
+    if (chat && chat.root === root && chat.stage.isConnected) {
+      if (chat.enabled !== G.__MOSS_AMBIENCE__?.isEnabled?.()) chat.resize();
+      return;
     }
-  }
-
-  function mountStaticEye(root) {
+    detachChat();
     if (!root) return;
-    var body = root.querySelector('.wbbnAa_body:not(.wbbnAa_embeddedBody)');
-    if (!body) return;
-    var uri = getStaticEyeURI();
-    if (!uri) return;
-    var eye = body.querySelector(':scope > .moss-static-eye');
-    if (!eye) {
-      eye = DOC.createElement('img');
-      eye.className = 'moss-static-eye';
-      eye.setAttribute('data-moss-skin', 'chat-backdrop');
-      eye.setAttribute('aria-hidden', 'true');
-      eye.setAttribute('decoding', 'async');
-      body.insertBefore(eye, body.firstChild);
+
+    const stage = DOC.createElement('div');
+    stage.className = 'moss-chat-stage';
+    stage.setAttribute('data-moss-skin', 'chat');
+    stage.setAttribute('aria-hidden', 'true');
+    stage.innerHTML = '<div class="moss-chat-camera"></div><div class="moss-chat-panel"></div>';
+
+    function resize() {
+      if (chat?.stage !== stage) return;
+      // The artboard splits at 815 / 1920. Crop equally on either side of
+      // the optical axis and leave at least 640 CSS pixels for the terminal.
+      const width = stage.clientWidth;
+      const height = stage.clientHeight;
+      const fit = Math.min(width * 815 / 1920, height * 815 / 1080, width - 640);
+      const split = height >= 400 && fit >= Math.max(240, height * .29) ? Math.round(fit) : 0;
+      if (chat.split !== split) {
+        chat.split = split;
+        root.style.setProperty('--moss-split', split + 'px');
+        stage.style.setProperty('--moss-split', split + 'px');
+        root.setAttribute('data-moss-chat', split ? 'split' : 'compact');
+      }
+      chat.enabled = G.__MOSS_AMBIENCE__?.isEnabled?.();
+      chat.optics?.refresh?.();
     }
-    if (eye.getAttribute('src') !== uri) eye.setAttribute('src', uri);
+
+    // --moss-split changes the root's padding, which resizes the stage again.
+    // Apply it on the next frame so the observer never loops.
+    const observer = new ResizeObserver(safe(function () {
+      if (chat?.stage !== stage || chat.raf) return;
+      chat.raf = requestAnimationFrame(function () {
+        if (chat?.stage !== stage) return;
+        chat.raf = 0;
+        resize();
+      });
+    }));
+    chat = { root, stage, observer, resize };
+    root.prepend(stage);
+    resize();
+    observer.observe(stage);
+    chat.optics = G.__MOSS_CHAT_OPTICS__?.create(stage);
   }
 
   function setWaveActive(active) {
@@ -339,15 +367,25 @@
   /* ---------------------------------------------------------------------
      Hero mount / SPA reconciliation
      --------------------------------------------------------------------- */
-  function reconcile() {
-    if (disposed) return;
-    /* DSH stores its active palette on <body>.  Ask the stock design system
-       for its dark tokens, then let the MOSS alias overrides refine them. */
-    if (DOC.body && !DOC.body.hasAttribute('data-ds-dark-theme')) {
+  /* DSH stores its active palette on <body>.  Ask the stock design system
+     for its dark tokens, then let the MOSS alias overrides refine them.
+     Remember the stock state so disabling the plugin restores the original
+     palette rather than leaving the host body forced dark. */
+  function ensureDarkTheme() {
+    if (!DOC.body) return;
+    if (!originalDarkThemeRead) {
+      originalDarkThemeRead = true;
+      originalDarkTheme = DOC.body.hasAttribute('data-ds-dark-theme');
+    }
+    if (!DOC.body.hasAttribute('data-ds-dark-theme')) {
       DOC.body.setAttribute('data-ds-dark-theme', '');
     }
+  }
+
+  function reconcile() {
+    if (disposed) return;
+    ensureDarkTheme();
     var stack = qs('.wbbnAa_root[data-phase="hero"] .wbbnAa_body:not(.wbbnAa_embeddedBody) .wbbnAa_composerHero');
-    var chatRoot = findChatRoot();
     var frame = qs('.SH02IG_frame');
     if (frame) {
       var home = stack ? '1' : '0';
@@ -359,13 +397,10 @@
       var stale = qs('.moss-hero-art');
       if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
       setWaveActive(false);
-      removeStaticEyeExcept(chatRoot);
-      if (chatRoot) {
-        mountStaticEye(chatRoot);
-      }
+      setChat(findChatRoot());
       return;
     }
-    removeStaticEyeExcept(null);
+    detachChat();
     setWaveActive(true);
     var art = stack.querySelector(':scope > .moss-hero-art');
     if (!art) {
@@ -381,7 +416,10 @@
       var spans = headline.querySelectorAll('span');
       for (var i = 0; i < spans.length; i++) {
         var el = spans[i];
-        if (el.children.length === 0 && el.textContent === '探索未至之境') el.textContent = '探索未知之境';
+        if (el.children.length === 0 && el.textContent === '探索未至之境') {
+          el.textContent = '探索未知之境';
+          if (rewrittenHeadlines.indexOf(el) < 0) rewrittenHeadlines.push(el);
+        }
       }
     }
     /* Keep the stock preview badge copy verbatim. */
@@ -413,7 +451,7 @@
       reconcile();
       try {
         observer = new MutationObserver(scheduleScan);
-        observer.observe(DOC.body, { childList: true, subtree: true });
+        observer.observe(DOC.body, { childList: true, subtree: true, attributeFilter: ['data-phase'] });
       } catch (_) { observer = null; }
       pollTimer = setInterval(function () { try { reconcile(); } catch (_) {} }, 900);
     }
@@ -426,9 +464,7 @@
       return;
     }
     created = true;
-    if (DOC.body && !DOC.body.hasAttribute('data-ds-dark-theme')) {
-      DOC.body.setAttribute('data-ds-dark-theme', '');
-    }
+    ensureDarkTheme();
     try { mountApp(); } catch (e) { console.warn('[moss-ui] mount failed', e); }
   }
 
@@ -443,11 +479,22 @@
     if (waveTimer) { clearInterval(waveTimer); waveTimer = null; }
     if (statusEl && statusEl.parentNode) statusEl.parentNode.removeChild(statusEl);
     statusEl = clockEl = waveEl = sysEl = null;
-    removeStaticEyeExcept(null);
+    detachChat();
     var art = qs('.moss-hero-art');
     if (art && art.parentNode) art.parentNode.removeChild(art);
     var stage = qs('.moss-stage-hud');
     if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
+    for (var i = 0; i < rewrittenHeadlines.length; i++) {
+      var node = rewrittenHeadlines[i];
+      if (node && node.isConnected && node.textContent === '探索未知之境') node.textContent = '探索未至之境';
+    }
+    rewrittenHeadlines = [];
+    try {
+      if (originalDarkThemeRead && DOC.body) {
+        if (originalDarkTheme) DOC.body.setAttribute('data-ds-dark-theme', '');
+        else DOC.body.removeAttribute('data-ds-dark-theme');
+      }
+    } catch (_) {}
   }
 
   // A desktop first-frame bundle may already own the lens and its timers.

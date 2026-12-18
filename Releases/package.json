@@ -11,17 +11,25 @@
   "description": "Red MOSS Theme: a MOSS-inspired visual skin for DSH — mechanical-eye boot sequence, steel-blue/vermilion UI and a calm static chat backdrop. Unofficial fan work inspired by The Wandering Earth.",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
+    "client.js",
+    "desktop-patch.js",
+    "boot",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
     "icon.svg"
   ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
   }
 }

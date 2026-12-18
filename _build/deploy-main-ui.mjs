@@ -1,14 +1,14 @@
 /**
- * Rebuild and deploy the persistent MOSS main-UI layer.
+ * Rebuild the separated artifacts and check that the split is still clean.
  *
- *   node _build/build-boot.mjs                     # rebuild dsh-moss plugin index.js
- *   node _build/patch-desktop.mjs --assets-only    # regenerate head.html + boot.js
- *   (plugin reload via plugin_manager, or HMR on the linked package)
+ *   Releases/index.js          Host plugin: boot-patch lifecycle only
+ *   Releases/client.js         Client module: theme + ambience + HUD
+ *   Releases/desktop-patch.js  boot-only archive patch/lifecycle helper
+ *   Releases/boot/*            boot-only assets (the ONLY Desktop payload)
  *
- * This script chains the two local build steps and verifies that both the
- * plugin bundle (Web GUI path) and the Desktop first-frame assets contain the
- * new ambience / HUD markers. It never writes app.asar: the asar patch that
- * redirects to /assets/moss-boot.js is already installed (see patch.json).
+ * The archive is patched/reverted automatically by the enabled plugin. If the
+ * patch is already installed in resources/moss-boot, refresh its assets here;
+ * otherwise leave the installation stock until the plugin is enabled.
  */
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -19,21 +19,28 @@ const run = (file, args = []) =>
   execFileSync(process.execPath, [ROOT + '/_build/' + file, ...args], { cwd: ROOT, stdio: 'inherit' });
 
 run('build-boot.mjs');
-run('patch-desktop.mjs', ['--assets-only']);
+if (fs.existsSync(ASSETS + '/boot.js')) run('patch-desktop.mjs', ['--assets-only']);
 
-const index = fs.readFileSync(ROOT + '/botanic-moss/index.js', 'utf8');
-const head = fs.readFileSync(ASSETS + '/head.html', 'utf8');
-const boot = fs.readFileSync(ASSETS + '/boot.js', 'utf8');
-const markers = ['data-moss-ambience', 'moss-stage-hud', '__MOSS_AMBIENCE__', '__MOSS_HUD__'];
+const index = fs.readFileSync(ROOT + '/Releases/index.js', 'utf8');
+const client = fs.readFileSync(ROOT + '/Releases/client.js', 'utf8');
+const runtime = fs.readFileSync(ROOT + '/Releases/desktop-patch.js', 'utf8');
+const head = fs.readFileSync(ROOT + '/Releases/boot/head.html', 'utf8');
+const boot = fs.readFileSync(ROOT + '/Releases/boot/boot.js', 'utf8');
+const checks = [
+  ['index.js is lifecycle only', index, ['activateDesktopBoot', 'ctx.effect'], ['__MOSS_EYE__', '__MOSS_STATUS__', '__MOSS_AMBIENCE__', '__MOSS_HUD__', 'moss-stage-hud']],
+  ['client.js owns main UI', client, ['__ModuleLoader__.load', '__MOSS_AMBIENCE__', '__MOSS_HUD__', 'moss-stage-hud'], ['__MOSS_EYE__', '__MOSS_STATUS__', '__MOSS_BOOT__']],
+  ['boot.js is boot only', boot, ['__MOSS_EYE__', '__MOSS_STATUS__', '__MOSS_BOOT__'], ['__MOSS_AMBIENCE__', '__MOSS_HUD__', 'moss-stage-hud']],
+  ['head.html is eye only', head, ['data-moss-head="1"', '/assets/moss-boot.js'], ['data-moss-hud']],
+  ['runtime owns archive lifecycle', runtime, ['ensureDesktopBoot', 'revertDesktopBoot', 'isPluginEnabled'], []],
+];
 
-const report = [];
 let ok = true;
-for (const [name, text] of [['index.js', index], ['head.html', head], ['boot.js', boot]]) {
-  const missing = markers.filter(m => !text.includes(m) && !(name === 'head.html' && m.startsWith('__MOSS_')));
-  report.push({ file: name, bytes: Buffer.byteLength(text), missingMarkers: missing });
-  if (missing.length) ok = false;
+console.log('\n[deploy-main-ui] artifact boundary check');
+for (const [label, text, required, forbidden] of checks) {
+  const missing = required.filter(m => !text.includes(m));
+  const leaked = forbidden.filter(m => text.includes(m));
+  console.log(`  ${label}: ${Buffer.byteLength(text)} bytes; missing=[${missing}] leaked=[${leaked}]`);
+  if (missing.length || leaked.length) ok = false;
 }
-console.log('\n[deploy-main-ui] asset check');
-for (const r of report) console.log(`  ${r.file}: ${r.bytes} bytes, missing: ${r.missingMarkers.join(', ') || 'none'}`);
 console.log(ok ? '[deploy-main-ui] OK' : '[deploy-main-ui] FAILED');
 if (!ok) process.exitCode = 1;

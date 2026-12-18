@@ -1,0 +1,231 @@
+/* MOSS-550W-V2 layers 05–08. Use the live turn nodes, including their
+   disclosure state, action slots, text selection and sticky code tools. */
+.wbbnAa_root[data-moss-chat] ._8QPTvG_column {
+  --moss-reply-size: calc(var(--dsh-content-font-size, 14px) + clamp(1px, 1.5cqi - 10px, 5px));
+  --moss-meta-size: calc(var(--dsh-content-font-size-secondary, 13px) + clamp(0px, 1cqi - 9px, 1.5px));
+  --moss-meta-color: #b6bdc8;
+
+  /* The top-left and bottom-right cuts are deeper, even on a short prompt. */
+  & .jv-PQa_userStack [data-message-bubble] {
+    position: relative;
+    padding: 12px clamp(14px, 2.4cqi, 25px);
+    border: 1px solid transparent;
+    border-radius: 13px 4px;
+    corner-shape: bevel;
+    background:
+      linear-gradient(90deg, #21151a, #2b1519, #411619) padding-box,
+      linear-gradient(90deg, #633339, #89323a 75%, #fd3b42) border-box;
+    box-shadow: 1px 2px 0 1px #08080a;
+    color: #fff6f7;
+    font-size: calc(var(--moss-reply-size) * .94);
+    line-height: 1.625;
+
+    &::before, &::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      corner-shape: bevel;
+    }
+    &::before {
+      inset: -1px -1px -1px auto;
+      width: min(88px, 80%);
+      border: 2px solid #ff3640;
+      border-left: 0;
+      border-radius: 0 4px 13px 0;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 47% 100%, 47% 50%, 0 50%);
+    }
+    &::after {
+      right: 6px;
+      bottom: 6px;
+      width: 10px;
+      height: 30px;
+      border: solid #ff4347;
+      border-width: 0 1px 1px 0;
+      border-bottom-right-radius: 9px;
+    }
+  }
+
+  /* Place the user clock and copy action beside the next turn summary
+     only when the host actually rendered that summary and has room. */
+  @container moss-chat (width >= 700px) {
+    & [data-chat-flow-kind="user"]:has(+ [data-chat-flow-kind="turn-process"] [data-turn-process]) .aRHNYq_actions {
+      position: relative;
+      z-index: 1;
+      margin-bottom: calc(-28px - var(--dsh-content-font-delta, 0px));
+    }
+    & [data-chat-flow-kind="user"] + [data-chat-flow-kind="turn-process"] {
+      --dsh-chat-flow-gap: 0px;
+      position: relative;
+      & ._9sXIeW_root { padding-right: 40%; }
+      &:has([data-turn-process])::before {
+        content: "";
+        pointer-events: none;
+        position: absolute;
+        left: -28px;
+        top: -18px;
+        width: 63px;
+        height: 56px;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='838 209 63 56' fill='none'%3E%3Cpath d='M839 264v-37l17 -17h44' stroke='%235e5f65' opacity='.55'/%3E%3Cpath d='M842 245v-16l16 -16h19' stroke='%23df1a21' stroke-width='1.45'/%3E%3C/svg%3E") no-repeat;
+      }
+    }
+  }
+
+  & ._9sXIeW_root {
+    position: relative;
+    height: calc(48px + var(--dsh-content-font-delta, 0px));
+    padding-bottom: 12px;
+    border: 0;
+    color: #e4e4e8;
+    font-size: calc(var(--moss-meta-size) + 1.5px);
+    font-weight: 600;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='323' height='9'%3E%3Cpath d='M0 2H255l6 6h61' fill='none' stroke='%23b1aeae' stroke-width='1.3'/%3E%3Cpath d='M0 2h73' stroke='%23ff2832' stroke-width='2.1'/%3E%3C/svg%3E") left bottom no-repeat,
+      repeating-linear-gradient(126deg, #a9acae65 0 2.5px, transparent 2.5px 7px) right 0 bottom 2px / min(103px, 12%) 5px no-repeat,
+      linear-gradient(#545459 0 0) right bottom / max(0px, 100% - 261px) 1px no-repeat;
+    &::before {
+      content: "";
+      flex: none;
+      width: 19px;
+      height: 15px;
+      margin: 0 13px 0 1px;
+      transform: skewX(-31deg);
+      background: repeating-linear-gradient(90deg, #ff454a 0 4.7px, transparent 4.7px 7.4px);
+    }
+    & ._9sXIeW_label span, & ._9sXIeW_chevron { color: #bec1c7; font-weight: 400; }
+    &:is(:hover, :focus-visible):enabled { color: white; }
+    &:is(:hover, :focus-visible):enabled ._9sXIeW_chevron { color: #ff6366; }
+  }
+
+  /* Keep compact reasoning, tool previews, syntax tokens and diff markers
+     on their own palettes. Only the answer takes the larger body type. */
+  & ._3dxWOG_body .GjO9Ta_markdown:not(.GjO9Ta_compact, ._3dxWOG_reasoning *) {
+    --dsw-alias-link: #ff6f70;
+    --dsl-markdown-paragraph-gap: 12px;
+    color: #f4f6f9;
+    font-size: var(--moss-reply-size);
+    line-height: 1.6;
+
+    & > :is(p, ul, ol) { margin-block: var(--dsl-markdown-paragraph-gap); }
+    & strong, & .GjO9Ta_fileLink { font-weight: 700; }
+    & .GjO9Ta_fileLink { font-size: .965em; }
+    & > :is(ul, ol) {
+      padding-left: 1.25em;
+      font-size: .925em;
+      color: #e1e1e2;
+    }
+    & > :is(ul, ol) > li + li { margin-top: .68em; }
+    & ul > li {
+      position: relative;
+      &::marker { content: ""; }
+      &::before {
+        content: "";
+        position: absolute;
+        left: -1.2em;
+        top: calc(.5lh - .2em);
+        width: .37em;
+        height: .4em;
+        transform: skewX(-16deg);
+        background: #ff4243;
+      }
+    }
+    & :not(pre) > code {
+      display: inline;
+      box-decoration-break: clone;
+      overflow-wrap: anywhere;
+      color: #f0f0f0;
+      background: #28292d;
+      border: 1px solid #44454a;
+      border-radius: 4px 2px;
+      corner-shape: bevel;
+      padding: .12em .42em;
+      margin-inline: .23em;
+      line-height: 1.45;
+      font-family: var(--moss-mono);
+    }
+    & .md-code-block {
+      --dsl-code-block-background: linear-gradient(#0b0c0e, #090a0c, #101114);
+      --dsl-code-block-content-font: calc(var(--moss-reply-size) * .85) / 1.6 var(--moss-mono);
+      border: 1px solid #535458;
+      border-radius: 10px 2px 13px 2px;
+      corner-shape: bevel;
+      & .XZoHZq_bannerWrap, & [data-code-block-banner] {
+        border-radius: 9px 1px 0 0;
+        corner-shape: bevel;
+      }
+      & [data-code-block-banner] {
+        padding: 5px 17px 6px 19px;
+        border-bottom: 1px solid #393a3e;
+        background: linear-gradient(#28292d, #191a1c);
+      }
+      & :is(.WJkGZW_language, .WJkGZW_title, .XZoHZq_infostring) {
+        font: var(--moss-meta-size) / 1.3 var(--moss-sans);
+        color: #cccbcd;
+      }
+      & .WJkGZW_actions { gap: 16px; }
+      & .WJkGZW_action { color: #d7d7da; }
+      & .WJkGZW_action svg { width: 18px; height: 18px; }
+      & pre { border-radius: 0 0 12px 1px; corner-shape: bevel; }
+      &:not(.XZoHZq_diffFence) pre { padding: 10px clamp(12px, 2cqi, 20px); }
+    }
+  }
+
+  /* Keep every contributed action reachable when the credits or clock
+     are wider than the available space. */
+  & .aRHNYq_actions {
+    --dsw-alias-label-tertiary: var(--moss-meta-color);
+    --dsw-alias-label-secondary: #fff;
+    & .aRHNYq_timeStart, & .aRHNYq_timeEnd, & ._4MFtOa_trigger {
+      font-size: var(--moss-meta-size);
+      font-variant-numeric: tabular-nums;
+    }
+    & .aRHNYq_timeStart { padding-right: 4px; }
+    & :is(.aRHNYq_action, .H5UMxG_action):enabled:not([data-unavailable]):hover,
+    & .H5UMxG_action[data-active] { color: #ff6f70; }
+  }
+  & .QcQNHW_actions {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px clamp(5px, 1.4cqi, 15px);
+    & .dsm-workbuddy-turn-footer-credits {
+      max-width: 100%;
+      margin-right: auto;
+      padding-left: 1.2em;
+      border-left: 1px solid #47494d;
+      color: var(--moss-meta-color) !important;
+      font-size: var(--moss-meta-size);
+    }
+    & .aRHNYq_endInfo {
+      margin-left: auto;
+      gap: clamp(8px, 3cqi, 32px);
+    }
+    &:has(.dsm-workbuddy-turn-footer-credits) .aRHNYq_endInfo { margin-left: 0; }
+    & ._4MFtOa_trigger svg { width: 17px; height: 17px; }
+    & :is(.aRHNYq_action, .H5UMxG_action) svg { width: 19px; height: 19px; }
+  }
+}
+
+/* The reference sweeps four seconds per cycle, crossing the 6px step
+   at 2.7s. Only the last completed turn gets a moving highlight. */
+@media (prefers-reduced-motion: no-preference) {
+  @container moss-chat (width >= 480px) {
+    .wbbnAa_root[data-moss-chat][data-moss-chat-motion]
+      :nth-last-child(1 of [data-chat-flow-kind="turn-process"]) ._9sXIeW_root::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      left: -24px;
+      bottom: -3px;
+      width: 48px;
+      height: 20px;
+      background: radial-gradient(ellipse, #fff3de 0%, #ff7567 9%, #ff291a70 25%, transparent 72%);
+      animation: moss-chat-summary-light 4s linear infinite;
+    }
+  }
+}
+@keyframes moss-chat-summary-light {
+  0%, 33.25% { opacity: 0; transform: translate(-16px, 0); }
+  39% { opacity: 1; }
+  68.5% { transform: translate(255px, 0); }
+  70% { transform: translate(261px, 6px); opacity: 1; }
+  77.5%, 100% { transform: translate(322px, 6px); opacity: 0; }
+}

@@ -1,0 +1,103 @@
+/* MOSS 550W V2. The conversation itself is the artboard. Nothing here
+   participates in the window's sidebar or tool-panel grid. */
+.wbbnAa_root[data-moss-chat] {
+  container: moss-chat / inline-size;
+  box-sizing: border-box;
+  isolation: isolate;
+  padding-inline-start: var(--moss-split);
+  overflow: hidden;
+  background: #08090a !important;
+  --moss-tray-overhang: min(25px, var(--moss-split));
+}
+
+.moss-chat-stage {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.moss-chat-camera {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--moss-split);
+  overflow: hidden;
+}
+[data-moss-chat="split"] .moss-chat-camera::before,
+[data-moss-chat="split"] .moss-chat-stage:not([data-moss-motion]) .moss-chat-camera::after {
+  content: "";
+  position: absolute;
+  height: 100%;
+  aspect-ratio: 815 / 1080;
+  left: 50%;
+  transform: translateX(-50%);
+  /* The PNG occupies x=-49..815.308 in the original 815px crop. */
+  background-size: 100% 100%, auto 100%;
+  background-position: center, right center;
+  background-repeat: no-repeat;
+}
+.moss-chat-camera::after { background-image: var(--moss-index-art); }
+
+.moss-chat-panel {
+  position: absolute;
+  inset: 0 0 0 var(--moss-split);
+  background: var(--moss-panel-art) center / 100% 100% no-repeat;
+}
+[data-moss-chat="split"] .moss-chat-panel::before {
+  content: "";
+  position: absolute;
+  height: 100%;
+  aspect-ratio: 120 / 1080;
+  left: calc(-115 * 100cqh / 1080);
+  background: var(--moss-seam-art) center / 100% 100% no-repeat;
+}
+
+/* The glass underlaps the two header rails. Use the host's measured seat
+   height so attachments, approvals and multiline drafts move the lower rim. */
+.wbbnAa_root[data-moss-chat] {
+  & .wbbnAa_header { z-index: 1; }
+  & .wbbnAa_body:not(.wbbnAa_embeddedBody) {
+    isolation: isolate;
+    margin-inline-start: calc(-1 * var(--moss-tray-overhang));
+    --dsh-chat-content-width-resolved: var(--dsh-chat-user-width, min(1200px, 100cqi - clamp(46px, 10.14cqi, 112px)));
+    --dsh-composer-card-max-width: calc(var(--dsh-chat-content-width) + 126px);
+    --dsh-composer-side-clearance: 4px;
+  }
+  & .wbbnAa_scrollBody {
+    margin-inline-end: 13px;
+    scrollbar-color: auto;
+    &::before {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      z-index: -1;
+      inset: -39px 15px calc(var(--dsh-composer-height) - 5px) calc(var(--moss-tray-overhang) + 4px);
+      background: var(--moss-glass-art) center / 100% 100% no-repeat;
+    }
+    &::-webkit-scrollbar { width: 8px; }
+    &::-webkit-scrollbar-track {
+      background: #09090a;
+      margin-block: 12px calc(var(--dsh-composer-height) + 28px);
+    }
+    &::-webkit-scrollbar-thumb {
+      background: linear-gradient(#f73138, #f73138) top left / 2px 32px no-repeat,
+        linear-gradient(#808793, #5e6571 80%, #383f46);
+      border-radius: 3px;
+      box-shadow: inset 0 0 0 1px #8f9296;
+    }
+  }
+  & .wbbnAa_viewArea {
+    margin-inline-start: var(--moss-tray-overhang);
+    min-width: 0;
+  }
+  & ._8QPTvG_scroll {
+    padding: clamp(15px, 2.1cqi, 23px) clamp(22px, 3.4cqi, 38px) 14px clamp(28px, 4.3cqi, 48px);
+  }
+  @container moss-chat (width < 560px) {
+    & .wbbnAa_scrollBody { margin-inline-end: 2px; }
+    & .wbbnAa_scrollBody::before { inset-inline: -4px 2px; }
+    & ._8QPTvG_scroll { padding-inline: 16px; }
+  }
+}

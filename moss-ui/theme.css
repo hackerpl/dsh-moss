@@ -374,28 +374,6 @@ body {
 .sjYolW_canvas { opacity: 0 !important; }
 .wbbnAa_scrollBody { background: transparent !important; scrollbar-color: rgba(255, 255, 255, .16) transparent; }
 
-/* Ordinary conversations reuse the new-session lens as a single decoded
-   image. It sits below the chat content, outside every motion state, and
-   starts no WebGL context, RAF loop or timer of its own. */
-.wbbnAa_body:has(> .moss-static-eye) {
-  position: relative;
-  isolation: isolate;
-}
-.moss-static-eye {
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 44%;
-  width: min(68%, 640px);
-  height: auto;
-  transform: translate(-50%, -50%);
-  opacity: .16;
-  pointer-events: none;
-  user-select: none;
-  animation: none !important;
-  transition: none !important;
-  filter: none;
-}
 
 /* Keep the host's width preference and side clearances. Only the default
    width of a new draft follows the wider instrument panel. */
