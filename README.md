@@ -1,8 +1,10 @@
-# dsh-moss
+# 红色MOSS主题（dsh-moss）
 
-> 把 DeepSeek Harness（DSH）自带的 `HARNESS / Loading plugins…` 加载屏替换成 **MOSS 550W 机械眼启动界面**，并在进入主界面后保留一层低对比度的常驻主题（背景氛围 + HUD + 配色皮肤）。窗口管理、布局、缩放与启动逻辑一概不改。
+> 让 DeepSeek Harness（DSH）的每一次开启，都像 MOSS 550W 从休眠中醒来：机械眼启动、深钢蓝／朱红主界面，以及普通对话页里安静的静态背景。灵感来自《流浪地球》系列，为非官方粉丝向视觉作品。
 
-An DSH plugin + build toolchain that replaces the stock boot screen with a Three.js/GLSL mechanical eye driven by real plugin-loading events, then keeps a persistent MOSS-styled ambience/HUD over the main UI. Everything is bundled locally — no runtime network requests.
+> 插件中文名：**红色MOSS主题**；英文标识：**dsh-moss**；DSH 内部注册 id：`@local/dsh-moss`。仓库中的插件目录仍叫 `botanic-moss/`（历史路径），包名与 bundle id 已改为 `dsh-moss`。
+
+A MOSS-inspired visual theme for DSH. It turns startup into a mechanical-eye wake-up sequence and keeps a restrained steel-blue/vermilion atmosphere in the main UI. Unofficial fan work inspired by *The Wandering Earth*.
 
 ## 效果概览
 
@@ -16,7 +18,7 @@ An DSH plugin + build toolchain that replaces the stock boot screen with a Three
 
 ```text
 .
-├── botanic-moss/                 # DSH 插件包 @local/botanic-moss
+├── botanic-moss/                 # DSH 插件包 @local/dsh-moss（目录名是历史路径）
 │   ├── index.js                  # 生成物（约 860 KB）：host 半，推送注入行
 │   ├── cordis.patch.yml          # bundle patch 注册
 │   ├── package.json
@@ -60,12 +62,12 @@ An DSH plugin + build toolchain that replaces the stock boot screen with a Three
 
 ## 安装与启用
 
-仓库中的 `botanic-moss/` 是一个标准的本地 DSH 插件包。任选一种方式：
+仓库中的 `botanic-moss/` 是一个标准的本地 DSH 插件包，注册 id 为 `@local/dsh-moss`。任选一种方式：
 
-- **Junction 链接（开发时即时同步）**：把 `C:\Users\<用户>\.dsh\profiles\desktop\node_modules\@local\botanic-moss` 指向 `<仓库>\botanic-moss`；
-- **pnpm 本地安装**：在 profile 中执行 `pnpm add <仓库>\botanic-moss`（会显示 `+ @local/botanic-moss 1.0.0`）。
+- **Junction 链接（开发时即时同步）**：把 `C:\Users\<用户>\.dsh\profiles\desktop\node_modules\@local\dsh-moss` 指向 `<仓库>\botanic-moss`；
+- **pnpm 本地安装**：在 profile 中执行 `pnpm add @local/dsh-moss@link:<仓库>\botanic-moss`（会显示 `+ @local/dsh-moss 1.0.0`）。
 
-然后在 DSH 的插件管理界面启用 `@local/botanic-moss`（或由 bundle patch `cordis.patch.yml` 自动插入）。Web GUI 重载窗口即可看到新效果；`moss-boot/` 资源由 `serveWebDocument()` 每次从磁盘读取，无需重启。
+然后在 DSH 的插件管理界面启用 `@local/dsh-moss`（或由 bundle patch `cordis.patch.yml` 自动插入）。Web GUI 重载窗口即可看到新效果；`moss-boot/` 资源由 `serveWebDocument()` 每次从磁盘读取，无需重启。
 
 ## 构建
 

@@ -1,6 +1,6 @@
 /**
  * Build the MOSS 550W boot screen + persistent main-UI theme into
- * @local/botanic-moss/index.js.
+ * @local/dsh-moss/index.js.
  *
  * Sources:
  *   _scratch/moss-eye/eye.src.js    (visual engine, by subagent)
@@ -121,7 +121,7 @@ if (css.includes('</style')) {
 }
 
 const header = `/**
- * @local/botanic-moss — host half.
+ * @local/dsh-moss — host half.
  *
  * Replaces DSH's stock boot screen with the MOSS 550W mechanical-eye screen,
  * then keeps a persistent Three.js ambience layer, MOSS HUD and design-token

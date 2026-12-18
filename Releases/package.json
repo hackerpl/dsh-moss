@@ -1,0 +1,27 @@
+{
+  "name": "@hackerpl/dsh-moss",
+  "version": "1.0.0",
+  "private": false,
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hackerpl/dsh-moss.git"
+  },
+  "description": "Red MOSS Theme: a MOSS-inspired visual skin for DSH — mechanical-eye boot sequence, steel-blue/vermilion UI and a calm static chat backdrop. Unofficial fan work inspired by The Wandering Earth.",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  }
+}

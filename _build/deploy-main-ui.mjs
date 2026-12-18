@@ -1,7 +1,7 @@
 /**
  * Rebuild and deploy the persistent MOSS main-UI layer.
  *
- *   node _build/build-boot.mjs                     # rebuild botanic-moss/index.js
+ *   node _build/build-boot.mjs                     # rebuild dsh-moss plugin index.js
  *   node _build/patch-desktop.mjs --assets-only    # regenerate head.html + boot.js
  *   (plugin reload via plugin_manager, or HMR on the linked package)
  *
@@ -24,7 +24,7 @@ run('patch-desktop.mjs', ['--assets-only']);
 const index = fs.readFileSync(ROOT + '/botanic-moss/index.js', 'utf8');
 const head = fs.readFileSync(ASSETS + '/head.html', 'utf8');
 const boot = fs.readFileSync(ASSETS + '/boot.js', 'utf8');
-const markers = ['data-moss-ambience', 'data-moss-hud', '__MOSS_AMBIENCE__', '__MOSS_HUD__'];
+const markers = ['data-moss-ambience', 'moss-stage-hud', '__MOSS_AMBIENCE__', '__MOSS_HUD__'];
 
 const report = [];
 let ok = true;

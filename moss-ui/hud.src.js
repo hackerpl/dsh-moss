@@ -23,6 +23,7 @@
   var waveTimer = null;
   var wavePhase = 0;
   var reducedMotion = false;
+  var staticEyeURI = null;
 
   var STATE_LABELS = {
     idle: 'SYSTEM NOMINAL',
@@ -49,214 +50,139 @@
      the tick marks and iris blades stay perfectly even.
      --------------------------------------------------------------------- */
   function buildLensMarkup() {
-    var ticks = '';
-    var i, a, x1, y1, x2, y2, major;
-    for (i = 0; i < 96; i++) {
-      a = (i * 3.75 - 90) * Math.PI / 180;
-      major = i % 8 === 0;
-      x1 = (260 + Math.cos(a) * 170).toFixed(2);
-      y1 = (154 + Math.sin(a) * 170).toFixed(2);
-      x2 = (260 + Math.cos(a) * (major ? 160.5 : 165.5)).toFixed(2);
-      y2 = (154 + Math.sin(a) * (major ? 160.5 : 165.5)).toFixed(2);
-      ticks += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + (major ? 'rgba(225,229,235,.55)' : 'rgba(210,216,225,.26)') + '" stroke-width="' + (major ? '1.05' : '0.65') + '"/>';
-    }
-    var grooves = '';
-    for (i = 0; i < 24; i++) {
-      a = (i * 15 - 90) * Math.PI / 180;
-      x1 = (260 + Math.cos(a) * 128).toFixed(2);
-      y1 = (154 + Math.sin(a) * 128).toFixed(2);
-      x2 = (260 + Math.cos(a) * 121).toFixed(2);
-      y2 = (154 + Math.sin(a) * 121).toFixed(2);
-      grooves += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(8,9,11,.9)" stroke-width="2.4"/><line x1="' + (Number(x1) + 0.8) + '" y1="' + y1 + '" x2="' + (Number(x2) + 0.8) + '" y2="' + y2 + '" stroke="rgba(255,255,255,.13)" stroke-width=".6"/>';
-    }
-    var blades = '';
-    var fills = ['#2a0909', '#160505', '#360c0a', '#100404', '#260808', '#180505'];
-    for (i = 0; i < 12; i++) {
-      blades += '<path d="M0 -45 L0 -118 A118 118 0 0 1 67.1 -97.1 L24 -36 Z" transform="translate(260 154) rotate(' + (i * 30) + ')" fill="' + fills[i % fills.length] + '" stroke="rgba(255,128,112,.07)" stroke-width=".75"/>';
-    }
-    /* diffraction grid inside the front element */
-    var lensGrid = '';
-    for (i = 1; i <= 12; i++) {
-      lensGrid += '<circle cx="260" cy="154" r="' + (i * 9.1).toFixed(1) + '" stroke="rgba(255,72,48,' + (i % 3 === 0 ? '.16' : '.09') + ')" stroke-width=".6"/>';
-    }
-    for (i = 0; i < 48; i++) {
-      a = (i * 7.5 - 90) * Math.PI / 180;
-      x1 = (260 + Math.cos(a) * 20).toFixed(2);
-      y1 = (154 + Math.sin(a) * 20).toFixed(2);
-      x2 = (260 + Math.cos(a) * 112).toFixed(2);
-      y2 = (154 + Math.sin(a) * 112).toFixed(2);
-      lensGrid += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(255,66,44,.05)" stroke-width=".55"/>';
-    }
-    /* machined housing plates, eight sectors with a gap between each */
-    var plates = '';
-    for (i = 0; i < 8; i++) {
-      var c = i * 45 - 90, lo = (c - 15) * Math.PI / 180, hi = (c + 15) * Math.PI / 180;
-      var pt = function (r, ang) { return (260 + Math.cos(ang) * r).toFixed(2) + ' ' + (154 + Math.sin(ang) * r).toFixed(2); };
-      plates += '<path d="M' + pt(139, lo) + ' A139 139 0 0 1 ' + pt(139, hi) + ' L' + pt(126, hi) + ' A126 126 0 0 0 ' + pt(126, lo) + ' Z" fill="url(#ml-plate)" stroke="rgba(220,228,238,.24)" stroke-width=".8"/>';
-      a = c * Math.PI / 180;
-      plates += '<circle cx="' + (260 + Math.cos(a) * 132.5).toFixed(2) + '" cy="' + (154 + Math.sin(a) * 132.5).toFixed(2) + '" r="1.7" fill="#0a0b0d" stroke="rgba(226,232,240,.4)" stroke-width=".55"/>';
-    }
+    // The optical axis is (0,0). Keep the reticle, callouts and wordmark on
+    // one scale, including when a growing draft reduces the available height.
+    const rings = (count, pitch, radius) => Array.from({ length: count }, (_, i) =>
+      `<circle r="${radius + pitch * i}"/>`).join('');
+    const mounts = Array.from({ length: 6 }, (_, i) => `
+      <g transform="rotate(${60 * i})">
+        <path d="M-25-111 Q0-117 25-111 L23-98 Q0-104-23-98Z" fill="#060709" stroke="#010203" stroke-width="2"/>
+        <path d="M-23-109 Q0-114 23-109 L21-99 Q0-104-21-99Z" fill="url(#ml-plate)" stroke="#959496" stroke-width=".55"/>
+        <path d="M-21-108 Q0-113 21-108" stroke="#fff" stroke-opacity=".5"/>
+        <circle cy="-106" r="2" fill="#0b0b0c" stroke="#989494" stroke-width=".6"/>
+        <path d="M-1-107l2 2" stroke="#5b5c60" stroke-width=".8"/>
+        <path d="M-2-121h4v8h-4z" transform="rotate(30)" fill="#0a0a0d" stroke="#898a8d" stroke-width=".5"/>
+      </g>`).join('');
+    const iris = Array.from({ length: 24 }, (_, i) =>
+      `<path transform="rotate(${15 * i})" d="M0-44L-18-78A80 80 0 0 1 3-80L11-43Z"/>`).join('');
 
-    return '' +
-      '<div class="moss-hero-art" data-moss-skin="hero" aria-hidden="true">' +
-        '<svg class="moss-lens-svg" viewBox="0 0 520 386" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-          '<defs>' +
-             '<radialGradient id="ml-glow" cx="50%" cy="50%" r="50%">' +
-               '<stop offset="0%" stop-color="#ff4b39" stop-opacity=".28"/>' +
-               '<stop offset="38%" stop-color="#ff2d1e" stop-opacity=".10"/>' +
-               '<stop offset="72%" stop-color="#b91f16" stop-opacity=".035"/>' +
-               '<stop offset="100%" stop-color="#ff2d1e" stop-opacity="0"/>' +
-             '</radialGradient>' +
-             '<linearGradient id="ml-metal" x1="0" y1="0" x2="1" y2="1">' +
-                '<stop offset="0" stop-color="#5b626c"/><stop offset=".10" stop-color="#2b3037"/><stop offset=".25" stop-color="#171a1f"/><stop offset=".42" stop-color="#0a0b0e"/><stop offset=".58" stop-color="#252a31"/><stop offset=".73" stop-color="#14171b"/><stop offset=".88" stop-color="#454c56"/><stop offset="1" stop-color="#0e1013"/>' +
-              '</linearGradient>' +
-              '<linearGradient id="ml-plate" x1="0" y1="0" x2="0" y2="1">' +
-                '<stop offset="0" stop-color="#2c3138"/><stop offset=".45" stop-color="#14171b"/><stop offset="1" stop-color="#0a0c0e"/>' +
-              '</linearGradient>' +
-             '<linearGradient id="ml-metal2" x1="0" y1="1" x2="1" y2="0">' +
-               '<stop offset="0" stop-color="#0b0c0f"/><stop offset=".2" stop-color="#434851"/><stop offset=".38" stop-color="#16181c"/><stop offset=".56" stop-color="#070809"/><stop offset=".78" stop-color="#2d3138"/><stop offset="1" stop-color="#090a0c"/>' +
-             '</linearGradient>' +
-            '<linearGradient id="ml-bevel" x1="0" y1="0" x2="1" y2="1">' +
-              '<stop offset="0" stop-color="#c4cad3" stop-opacity=".85"/><stop offset=".22" stop-color="#68707a" stop-opacity=".25"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".04"/><stop offset=".78" stop-color="#7a838e" stop-opacity=".4"/><stop offset="1" stop-color="#e4e9f0" stop-opacity=".78"/>' +
-            '</linearGradient>' +
-             '<radialGradient id="ml-glass" cx="46%" cy="44%" r="62%">' +
-                '<stop offset="0" stop-color="#ff3a22" stop-opacity=".10"/><stop offset=".26" stop-color="#c1160b" stop-opacity=".06"/><stop offset=".58" stop-color="#200405" stop-opacity=".74"/><stop offset=".86" stop-color="#090607" stop-opacity=".93"/><stop offset="1" stop-color="#0b0506" stop-opacity=".95"/>' +
-             '</radialGradient>' +
-             '<radialGradient id="ml-core" cx="50%" cy="50%" r="50%">' +
-                '<stop offset="0" stop-color="#ffffff"/><stop offset=".05" stop-color="#ffd6cc"/><stop offset=".12" stop-color="#ff2a18"/><stop offset=".24" stop-color="#ff0a00"/><stop offset=".46" stop-color="#ff0500" stop-opacity=".42"/><stop offset=".76" stop-color="#ff0000" stop-opacity=".1"/><stop offset="1" stop-color="#ff0000" stop-opacity="0"/>' +
-             '</radialGradient>' +
-             '<linearGradient id="ml-flare" x1="0" y1="0" x2="1" y2="0">' +
-                '<stop offset="0" stop-color="#ff1500" stop-opacity="0"/><stop offset=".10" stop-color="#ff1500" stop-opacity=".5"/><stop offset=".28" stop-color="#ff1500" stop-opacity=".75"/><stop offset=".47" stop-color="#ff0a00" stop-opacity="1"/><stop offset=".5" stop-color="#ff1806" stop-opacity="1"/><stop offset=".53" stop-color="#ff0a00" stop-opacity="1"/><stop offset=".72" stop-color="#ff1500" stop-opacity=".75"/><stop offset=".90" stop-color="#ff1500" stop-opacity=".5"/><stop offset="1" stop-color="#ff1500" stop-opacity="0"/>' +
-             '</linearGradient>' +
-            '<radialGradient id="ml-sheen" cx="33%" cy="23%" r="82%">' +
-              '<stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset=".28" stop-color="#dbe1ea" stop-opacity=".085"/><stop offset=".58" stop-color="#a8b2c0" stop-opacity=".025"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>' +
-            '</radialGradient>' +
-            '<linearGradient id="ml-rimlight" x1="0" y1="0" x2="1" y2="1">' +
-              '<stop offset="0" stop-color="#ffffff" stop-opacity=".88"/><stop offset=".22" stop-color="#b6c0cc" stop-opacity=".28"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".035"/><stop offset=".76" stop-color="#8e99a8" stop-opacity=".16"/><stop offset="1" stop-color="#eef3f8" stop-opacity=".7"/>' +
-            '</linearGradient>' +
-            '<filter id="ml-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>' +
-            '<filter id="ml-blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.5"/></filter>' +
-             '<clipPath id="ml-glass-clip"><circle cx="260" cy="154" r="118"/></clipPath>' +
-          '</defs>' +
+    return `<div class="moss-hero-art" data-moss-skin="hero" aria-hidden="true">
+      <svg class="moss-lens-svg" viewBox="-320 -174 640 378" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="ml-steel" x1="0" y1="0" x2=".31" y2="1">
+            <stop stop-color="#242528"/><stop offset=".14" stop-color="#141417"/>
+            <stop offset=".27" stop-color="#46464a"/><stop offset=".38" stop-color="#242427"/>
+            <stop offset=".68" stop-color="#141417"/><stop offset=".83" stop-color="#08090b"/>
+            <stop offset="1" stop-color="#151518"/>
+          </linearGradient>
+          <linearGradient id="ml-edge" x1=".08" y1=".1" x2=".91" y2=".9">
+            <stop stop-color="#58575c"/><stop offset=".22" stop-color="#131417"/>
+            <stop offset=".4" stop-color="#747476"/><stop offset=".56" stop-color="#f2f0ec"/>
+            <stop offset=".68" stop-color="#37373c"/><stop offset="1" stop-color="#06070a"/>
+          </linearGradient>
+          <linearGradient id="ml-plate">
+            <stop stop-color="#2c2c30"/><stop offset=".45" stop-color="#69696e"/>
+            <stop offset=".83" stop-color="#c0bebe"/><stop offset="1" stop-color="#8a898b"/>
+          </linearGradient>
+          <radialGradient id="ml-shade" cx=".66" cy=".04" r=".78">
+            <stop stop-color="#07070a" stop-opacity="0"/><stop offset=".38" stop-color="#07070a" stop-opacity=".52"/>
+            <stop offset="1" stop-color="#090a0c" stop-opacity=".89"/>
+          </radialGradient>
+          <radialGradient id="ml-glass">
+            <stop stop-color="#800308"/><stop offset=".34" stop-color="#4d0104"/>
+            <stop offset=".6" stop-color="#1a0507"/><stop offset=".82" stop-color="#100a0c"/>
+            <stop offset=".89" stop-color="#24080a"/><stop offset=".94" stop-color="#0d0406"/>
+            <stop offset="1" stop-color="#050507"/>
+          </radialGradient>
+          <radialGradient id="ml-core">
+            <stop stop-color="#fff"/><stop offset=".14" stop-color="#ff4847"/>
+            <stop offset=".31" stop-color="#ff0506"/><stop offset=".65" stop-color="#f70006" stop-opacity=".32"/>
+            <stop offset="1" stop-color="#f60000" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="ml-flare">
+            <stop stop-color="#ff0811" stop-opacity="0"/><stop offset=".22" stop-color="#ff3032"/>
+            <stop offset=".35" stop-color="#ff0307" stop-opacity=".46"/><stop offset=".5" stop-color="#ff1d1c"/>
+            <stop offset=".65" stop-color="#ff0307" stop-opacity=".46"/><stop offset=".78" stop-color="#ff3032"/>
+            <stop offset="1" stop-color="#ff0811" stop-opacity="0"/>
+          </linearGradient>
+          <filter id="ml-soft" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="3"/></filter>
+        </defs>
 
-          /* atmosphere */
-          '<circle cx="260" cy="154" r="186" fill="url(#ml-glow)"/>' +
-          '<g stroke="rgba(196,202,211,.52)" stroke-width="1" opacity=".9">' +
-            '<path d="M260 -29h-9.5M260 -29v9.5M260 -29h9.5M260 -29v-9.5"/>' +
-            '<path d="M260 315h-9.5M260 315v9.5M260 315h9.5M260 315v-9.5"/>' +
-            '<path d="M88.5 154h-8M88.5 154v8M88.5 154h8M88.5 154v-8"/>' +
-            '<path d="M431 154h-8M431 154v8M431 154h8M431 154v-8"/>' +
-            '<path d="M131 -7h18M131 -7v18M409 -7h-18M409 -7v18M131 286h18M131 286v-18M409 286h-18M409 286v-18"/>' +
-          '</g>' +
+        <!-- Calibration scale and targeting marks -->
+        <g stroke="#e3e2e0" stroke-width="1">
+          <circle r="145" pathLength="144" stroke-width="5" stroke-dasharray=".14 .86" opacity=".39"/>
+          <circle r="145" pathLength="36" stroke-width="8" stroke-dasharray=".035 .965" opacity=".29"/>
+          <path d="M-116-140h14m-14 0v14 M139-140h-14m14 0v14 M-117 120h14m-14 0v-14 M139 120h-14m14 0v-14
+            M0-172v31m-9-18H9 M0 128v23m-10-13h20 M-160 0h26m-10-7V7 M137 0h25m-17-7V7" opacity=".83"/>
+          <path class="moss-reticle" d="M73-144Q96-133 116-113M-73 144Q-96 133-116 113" stroke="#ff1017" stroke-width="1.5"/>
+          <path d="M-139 27l-6 1m8 6-6 1m8 6-6 2m8 5-6 2m9 5-6 3m9 4-6 3 M-172 23l-5 1m6 6-5 1m6 6-5 1m7 6-5 1m7 6-5 2m7 5-5 2"
+            stroke="#d24738" opacity=".78"/>
+        </g>
 
-          /* outer calibration circle and red arcs */
-          '<circle cx="260" cy="154" r="175" stroke="rgba(225,230,238,.23)" stroke-width=".85" stroke-dasharray="1 6.5" stroke-linecap="round"/>' +
-          '<circle cx="260" cy="154" r="178" stroke="#ff4537" stroke-width="2.4" stroke-linecap="round" pathLength="100" stroke-dasharray="8.2 91.8" transform="rotate(-48 260 154)" filter="url(#ml-blur2)"/>' +
-          '<circle cx="260" cy="154" r="178" stroke="#ff5546" stroke-width="1.9" stroke-linecap="round" pathLength="100" stroke-dasharray="8.2 91.8" transform="rotate(-48 260 154)"/>' +
-          '<circle cx="260" cy="154" r="178" stroke="#ff4537" stroke-width="2.4" stroke-linecap="round" pathLength="100" stroke-dasharray="7.4 92.6" transform="rotate(138 260 154)" filter="url(#ml-blur2)"/>' +
-          '<circle cx="260" cy="154" r="178" stroke="#ff5546" stroke-width="1.9" stroke-linecap="round" pathLength="100" stroke-dasharray="7.4 92.6" transform="rotate(138 260 154)"/>' +
+        <!-- Blackened steel housing, recessed fasteners and turned edges -->
+        <circle cy="5" r="127" fill="#020205" opacity=".65" filter="url(#ml-soft)"/>
+        <circle r="122" fill="url(#ml-steel)" stroke="#414044"/>
+        <circle r="118" stroke="url(#ml-edge)" stroke-width="7"/>
+        <circle r="113" stroke="#020306" stroke-width="3"/>
+        <circle r="110" stroke="url(#ml-edge)" stroke-width="1.1"/>
+        <g stroke="#08090b" stroke-width=".55" opacity=".53">${rings(7, 1, 102)}</g>
+        ${mounts}
+        <circle r="122" fill="url(#ml-shade)"/>
+        <path d="M-23-120A122 122 0 0 1 98-73 M-121-12A122 122 0 0 1-105-62" stroke="url(#ml-edge)" stroke-width="1.2"/>
+        <path d="M-60-99A116 116 0 0 1 70-92" stroke="#f9f7f5" stroke-opacity=".4"/>
+        <circle r="98" fill="#050508" stroke="#000" stroke-width="3"/>
+        <circle r="95" stroke="url(#ml-edge)" stroke-width="3"/>
+        <circle r="92.5" stroke="#3b3a3c"/>
+        <circle r="90" stroke="#171719" stroke-width="2.5"/>
+        <path d="M-12 93A94 94 0 0 1-89 30" stroke="#e2dddc" stroke-opacity=".65"/>
+        <path d="M-75 50A90 90 0 0 1-86-26" stroke="#838184" stroke-width=".7"/>
 
-          /* outer housing and machined bevels */
-          '<g transform="translate(260 154) scale(.965) translate(-260 -154)">' +
-          '<circle cx="260" cy="154" r="144" fill="url(#ml-metal)" stroke="rgba(150,158,170,.38)" stroke-width="1.2"/>' +
-          '<circle cx="260" cy="154" r="143.2" fill="url(#ml-sheen)"/>' +
-           '<path d="M124.7 104.8 A144 144 0 0 1 361.8 52.2" stroke="url(#ml-rimlight)" stroke-width="2.1" stroke-linecap="round" opacity=".95"/>' +
-           '<path d="M361.8 255.8 A144 144 0 0 1 222.7 293.1" stroke="url(#ml-rimlight)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>' +
-            '<path d="M170 60 A144 144 0 0 1 300 14" stroke="rgba(240,245,252,.7)" stroke-width="3.2" stroke-linecap="round" opacity=".8"/>' +
-            '<path d="M393.5 100 A144 144 0 0 1 393.5 208" stroke="rgba(214,221,231,.5)" stroke-width="2.4" stroke-linecap="round" opacity=".65"/>' +
-            '<circle cx="260" cy="154" r="141" fill="none" stroke="url(#ml-rimlight)" stroke-width="2.8" pathLength="100" stroke-dasharray="12 88" transform="rotate(-128 260 154)" opacity=".9"/>' +
-            '<circle cx="260" cy="154" r="141" fill="none" stroke="url(#ml-rimlight)" stroke-width="2.2" pathLength="100" stroke-dasharray="7 93" transform="rotate(112 260 154)" opacity=".65"/>' +
-           '<circle cx="260" cy="154" r="142.4" stroke="rgba(255,255,255,.08)" stroke-width=".6"/>' +
-           '<circle cx="260" cy="154" r="140" stroke="url(#ml-bevel)" stroke-width="2.2" opacity=".55"/>' +
-           '<circle cx="260" cy="154" r="135" fill="#0a0b0e" stroke="rgba(255,255,255,.09)" stroke-width=".9"/>' +
-           '<circle cx="260" cy="154" r="131" fill="url(#ml-metal2)" stroke="rgba(190,198,210,.2)" stroke-width="1"/>' +
-          '<g fill="#1a1d22" stroke="rgba(235,240,247,.30)" stroke-width=".55">' +
-            '<circle cx="397" cy="154" r="2.2"/><circle cx="328.5" cy="272.6" r="2.2"/><circle cx="191.5" cy="272.6" r="2.2"/><circle cx="123" cy="154" r="2.2"/><circle cx="191.5" cy="35.4" r="2.2"/><circle cx="328.5" cy="35.4" r="2.2"/>' +
-          '</g>' +
-          '<g fill="rgba(4,5,6,.72)">' +
-            '<circle cx="397" cy="154" r=".9"/><circle cx="328.5" cy="272.6" r=".9"/><circle cx="191.5" cy="272.6" r=".9"/><circle cx="123" cy="154" r=".9"/><circle cx="191.5" cy="35.4" r=".9"/><circle cx="328.5" cy="35.4" r=".9"/>' +
-          '</g>' +
-          '<g>' + ticks + '</g>' +
-          '<g opacity=".9">' + grooves + '</g>' +
-           '<g>' + plates + '</g>' +
-           '<circle cx="260" cy="154" r="121" fill="#07080a" stroke="rgba(255,255,255,.14)" stroke-width=".9"/>' +
-           '<circle cx="260" cy="154" r="116" fill="url(#ml-metal)" stroke="rgba(120,128,140,.28)" stroke-width="1"/>' +
-           '<circle cx="260" cy="154" r="112" stroke="url(#ml-bevel)" stroke-width="2.5" opacity=".6"/>' +
-           '<path d="M154.8 192.3 A112 112 0 0 1 316 57" stroke="url(#ml-rimlight)" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>' +
-           '<path d="M171 79.4 A116 116 0 0 1 349 79.4" stroke="rgba(215,222,232,.5)" stroke-width="3" stroke-linecap="round" opacity=".45"/>' +
-           '<circle cx="260" cy="154" r="105" fill="#08090b" stroke="rgba(255,255,255,.1)" stroke-width="1"/>' +
-           '<circle cx="260" cy="154" r="99" fill="none" stroke="rgba(255,255,255,.09)" stroke-width=".7" stroke-dasharray="34 8 3 8" opacity=".9"/>' +
-           '<circle cx="260" cy="154" r="93" fill="#0b0d10" stroke="rgba(150,158,170,.16)" stroke-width="1.1"/>' +
+        <!-- Curved glass, iris and diffraction rings -->
+        <circle r="87" fill="url(#ml-glass)" stroke="#371719"/>
+        <g fill="#2a0607" stroke="#c83c31" stroke-width=".45" opacity=".2">${iris}</g>
+        <g stroke="#ff2929" stroke-width=".55" opacity=".23">${rings(5, 8, 40)}</g>
+        <path d="M-74 22A78 78 0 0 0-32 70 M19-76A78 78 0 0 1 73-27"
+          stroke="#d10c11" stroke-width="5" filter="url(#ml-soft)"/>
+        <path d="M-73 27A78 78 0 0 0-31 72 M26-74A78 78 0 0 1 71-33" stroke="#ef171c"/>
+        <path d="M-66 34A74 74 0 0 0-40 62" stroke="#ff4036" stroke-width="1.3"/>
+        <g fill="#ffdfe2">
+          <path d="M15-64Q22-63 30-59L27-54L13-58Z M32-58Q42-53 48-45L44-41Q38-48 29-53Z" opacity=".75"/>
+          <path d="M13-56L26-52L20-37L9-40Z M28-51Q37-46 42-39L31-29Q26-34 22-36Z" opacity=".61"/>
+          <path d="M50-33L56-37L60-30L54-26Z M57-23L63-26L65-19L59-16Z" opacity=".14"/>
+          <path d="M-59-38L-52-33L-58-21L-66-24Z M-50-31L-42-25L-46-16L-56-20Z M-58-40L-49-50L-44-43L-51-35Z" opacity=".12"/>
+        </g>
+        <circle r="38" stroke="#d60004" stroke-width="18" stroke-dasharray=".7 1.6" opacity=".48"/>
+        <g stroke="#f01113" stroke-width=".68" opacity=".67">${rings(12, 2.6, 11)}</g>
+        <circle r="25" stroke="#ff1114" stroke-width="16" stroke-dasharray=".75 1.5" opacity=".73"/>
+        <circle r="22" stroke="#ff2929" stroke-opacity=".84"/>
+        <circle r="44" fill="url(#ml-core)"/>
+        <g class="moss-flare">
+          <ellipse rx="299" ry="9" fill="url(#ml-flare)" filter="url(#ml-soft)" opacity=".24"/>
+          <rect x="-289" y="-.8" width="578" height="1.6" fill="url(#ml-flare)"/>
+          <path d="M-161 0h30M-27 0h54M136 0h25" stroke="#ffb3a1" stroke-width="1.2"/>
+          <circle r="31" fill="url(#ml-core)"/>
+        </g>
+        <circle r="7" fill="#fff" stroke="#ffdddc"/>
 
-          /* iris blades behind the front element */
-          '<g clip-path="url(#ml-glass-clip)">' + blades + '</g>' +
-           '<circle cx="260" cy="154" r="118" fill="url(#ml-glass)"/>' +
-           '<g>' + lensGrid + '</g>' +
-           '<circle cx="260" cy="154" r="112" stroke="#ff2312" stroke-width="2.2" opacity=".72" stroke-dasharray="176 527" transform="rotate(45 260 154)"/>' +
-           '<circle cx="260" cy="154" r="112" stroke="#ff3120" stroke-width="4" opacity=".3" filter="url(#ml-blur2)" stroke-dasharray="176 527" transform="rotate(45 260 154)"/>' +
-
-          /* inner red ring and luminous core */
-           '<circle cx="260" cy="154" r="70" stroke="rgba(255,48,30,.2)" stroke-width="1"/>' +
-           '<circle cx="260" cy="154" r="48" stroke="rgba(255,82,66,.2)" stroke-width="1.2"/>' +
-           '<circle cx="260" cy="154" r="39" stroke="#ff2a14" stroke-width="2" opacity=".35" filter="url(#ml-blur2)"/>' +
-           '<circle cx="260" cy="154" r="38.5" stroke="#ff4a34" stroke-width="1.1" opacity=".4"/>' +
-           '<circle cx="260" cy="154" r="46" fill="url(#ml-core)"/>' +
-            '<circle cx="260" cy="154" r="19" fill="#ff0d00" opacity=".62" filter="url(#ml-blur)"/>' +
-            '<circle cx="260" cy="154" r="9" fill="#ff1806" opacity=".9"/>' +
-            '<circle cx="260" cy="154" r="9.5" fill="#ffffff" filter="url(#ml-blur2)"/>' +
-           '<circle cx="260" cy="154" r="8" fill="#ffffff"/>' +
-
-          /* glass reflections */
-          '<g clip-path="url(#ml-glass-clip)">' +
-            '<path d="M203 131 A65 65 0 0 1 237 99" stroke="rgba(255,214,204,.48)" stroke-width="2.4" stroke-linecap="round" filter="url(#ml-blur2)"/>' +
-            '<path d="M198 150 A66 66 0 0 1 209 122" stroke="rgba(255,255,255,.32)" stroke-width="1.2" stroke-linecap="round"/>' +
-            '<path d="M311 186 A66 66 0 0 1 286 210" stroke="rgba(255,102,86,.34)" stroke-width="2" stroke-linecap="round" filter="url(#ml-blur2)"/>' +
-            '<ellipse cx="242" cy="128" rx="18" ry="6" transform="rotate(-36 242 128)" fill="rgba(255,255,255,.09)"/>' +
-            '<g opacity=".76" transform="rotate(14 289 120)">' +
-              '<rect x="282" y="103" width="11" height="17" rx="1.4" fill="rgba(255,226,220,.56)" filter="url(#ml-blur2)"/>' +
-              '<rect x="297" y="108" width="7" height="12" rx="1.2" fill="rgba(255,168,152,.34)" filter="url(#ml-blur2)"/>' +
-              '<rect x="306" y="112" width="4" height="8" rx="1" fill="rgba(255,136,118,.2)"/>' +
-            '</g>' +
-            '<path d="M210 173 A61 61 0 0 0 244 214" stroke="rgba(255,72,56,.22)" stroke-width="1.1" stroke-linecap="round"/>' +
-          '</g>' +
-           '<circle cx="260" cy="154" r="118" stroke="rgba(255,255,255,.24)" stroke-width="1.2"/>' +
-          '</g>' +
-
-           /* anamorphic horizontal flare */
-            '<rect x="0" y="149" width="520" height="10" fill="url(#ml-flare)" opacity=".4" filter="url(#ml-blur)"/>' +
-           '<rect x="0" y="151.5" width="520" height="5" fill="url(#ml-flare)" opacity=".6" filter="url(#ml-blur)"/>' +
-           '<rect x="0" y="153.1" width="520" height="1.9" fill="url(#ml-flare)" opacity="1"/>' +
-           '<rect x="252" y="153.5" width="16" height="1.1" fill="#fff5f1" opacity=".96"/>' +
-
-          /* callout labels */
-          '<g class="moss-anno">' +
-            '<text x="-16" y="35">MOSS 550W</text>' +
-            '<text x="-16" y="49">CAMERA UNIT</text>' +
-            '<path d="M-16 75 H49 L136 108" stroke="rgba(180,187,198,.58)" stroke-width="1" fill="none"/>' +
-            '<circle cx="136" cy="108" r="2" fill="#ff4a3b"/>' +
-            '<text x="477" y="34">F/1.4</text>' +
-            '<text x="477" y="48">50mm</text>' +
-            '<text x="477" y="62">IR+VIS</text>' +
-            '<path d="M477 75 H445 L397 112" stroke="rgba(180,187,198,.58)" stroke-width="1" fill="none"/>' +
-            '<circle cx="397" cy="112" r="2" fill="#ff4a3b"/>' +
-            '<text x="477" y="247">SER. NO.</text>' +
-            '<text x="477" y="261">MOSS-550W-01</text>' +
-            '<path d="M477 239 H447 L404 205" stroke="rgba(180,187,198,.58)" stroke-width="1" fill="none"/>' +
-            '<circle cx="404" cy="205" r="2" fill="#ff4a3b"/>' +
-          '</g>' +
-        '</svg>' +
-        '<div class="moss-wordmark">MOSS</div>' +
-        '<div class="moss-word-rule"></div>' +
-      '</div>';
+        <g class="moss-anno">
+          <path d="M-243-75h79l24 24 M140-64l27-27h21 M139 61l28 27h21" stroke="#bbbabc"/>
+          <text x="-243" y="-98">MOSS 550W</text><text x="-243" y="-83">CAMERA UNIT</text>
+          <text x="196" y="-104">F/1.4</text><text x="196" y="-89">50mm</text><text x="196" y="-74">IR+VIS</text>
+          <text x="196" y="89">SER. NO.</text><text x="196" y="104">MOSS-550W-01</text>
+        </g>
+        <!-- Outlined lettering avoids font-dependent stretching and spacing. -->
+        <g fill="#f8f8f8" transform="translate(-120 155)">
+          <path d="M0 22V0H5L19 15 33 0H38V22H33V7L20 21H18L5 7V22Z"/>
+          <rect x="78" y="2.5" width="26" height="17" rx="3" stroke="#f8f8f8" stroke-width="5" fill="none"/>
+          <path id="ml-s" d="M173 0H150Q144 0 144 6V7Q144 13 150 13H167Q169 13 169 15V16Q169 18 167 18H145V22H168Q174 22 174 16V15Q174 9 168 9H151Q149 9 149 7V6Q149 4 151 4H173Z"/>
+          <use href="#ml-s" x="67"/>
+        </g>
+        <path d="M-19 198H19" stroke="#fa0815" stroke-width="2.4"/>
+      </svg>
+    </div>`;
   }
 
-  /* ---------------------------------------------------------------------
-     Floor telemetry strip
-     --------------------------------------------------------------------- */
-  /* ---------------------------------------------------------------------
-     Stage instrumentation: corner brackets, registration marks and the
-     SYSTEM ONLINE caption. Purely decorative and never intercepts input.
-     --------------------------------------------------------------------- */
+  /* Stage instrumentation is entirely decorative. */
   function buildStageHud() {
     var el = DOC.createElement('div');
     el.className = 'moss-stage-hud';
@@ -346,23 +272,101 @@
     sysEl.textContent = STATE_LABELS[key] || STATE_LABELS.idle;
   }
 
+  /* A single decoded SVG image is used for ordinary conversations. It keeps
+     the new-session optics but carries no DOM sub-tree, no WebGL context and
+     no animation loop. The URI is built once and reused across SPA mounts. */
+  function getStaticEyeURI() {
+    if (staticEyeURI !== null) return staticEyeURI;
+    var holder = DOC.createElement('div');
+    holder.innerHTML = buildLensMarkup();
+    var svg = holder.querySelector('svg');
+    if (!svg) { staticEyeURI = ''; return staticEyeURI; }
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svg.setAttribute('width', '640');
+    svg.setAttribute('height', '378');
+    var anno = svg.querySelector('.moss-anno');
+    if (anno && anno.parentNode) anno.parentNode.removeChild(anno);
+    var wordmark = svg.querySelector('g[transform="translate(-120 155)"]');
+    if (wordmark && wordmark.parentNode) wordmark.parentNode.removeChild(wordmark);
+    staticEyeURI = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.outerHTML);
+    return staticEyeURI;
+  }
+
+  function findChatRoot() {
+    return qs('.wbbnAa_root[data-phase="active"]:not(:has(.wbbnAa_embeddedBody)),' +
+      '.wbbnAa_root[data-phase="settling"]:not(:has(.wbbnAa_embeddedBody))');
+  }
+
+  function removeStaticEyeExcept(root) {
+    var eyes = DOC.querySelectorAll('.moss-static-eye');
+    for (var i = 0; i < eyes.length; i++) {
+      if (!root || !root.contains(eyes[i])) {
+        if (eyes[i].parentNode) eyes[i].parentNode.removeChild(eyes[i]);
+      }
+    }
+  }
+
+  function mountStaticEye(root) {
+    if (!root) return;
+    var body = root.querySelector('.wbbnAa_body:not(.wbbnAa_embeddedBody)');
+    if (!body) return;
+    var uri = getStaticEyeURI();
+    if (!uri) return;
+    var eye = body.querySelector(':scope > .moss-static-eye');
+    if (!eye) {
+      eye = DOC.createElement('img');
+      eye.className = 'moss-static-eye';
+      eye.setAttribute('data-moss-skin', 'chat-backdrop');
+      eye.setAttribute('aria-hidden', 'true');
+      eye.setAttribute('decoding', 'async');
+      body.insertBefore(eye, body.firstChild);
+    }
+    if (eye.getAttribute('src') !== uri) eye.setAttribute('src', uri);
+  }
+
+  function setWaveActive(active) {
+    if (active && !waveTimer && !reducedMotion) {
+      wavePhase = 0;
+      drawWave();
+      waveTimer = setInterval(function () { wavePhase += 0.24; drawWave(); }, 130);
+    } else if (!active && waveTimer) {
+      clearInterval(waveTimer);
+      waveTimer = null;
+      drawWave();
+    }
+  }
+
   /* ---------------------------------------------------------------------
      Hero mount / SPA reconciliation
      --------------------------------------------------------------------- */
   function reconcile() {
     if (disposed) return;
-    var stack = qs('.an3WzG_composerHero');
-    var frame = qs('.mP3x-q_frame');
+    /* DSH stores its active palette on <body>.  Ask the stock design system
+       for its dark tokens, then let the MOSS alias overrides refine them. */
+    if (DOC.body && !DOC.body.hasAttribute('data-ds-dark-theme')) {
+      DOC.body.setAttribute('data-ds-dark-theme', '');
+    }
+    var stack = qs('.wbbnAa_root[data-phase="hero"] .wbbnAa_body:not(.wbbnAa_embeddedBody) .wbbnAa_composerHero');
+    var chatRoot = findChatRoot();
+    var frame = qs('.SH02IG_frame');
     if (frame) {
       var home = stack ? '1' : '0';
       if (frame.getAttribute('data-moss-home') !== home) frame.setAttribute('data-moss-home', home);
       mountStageHud(home);
     }
     if (!stack) {
+      G.__MOSS_AMBIENCE__?.setHome?.(null);
       var stale = qs('.moss-hero-art');
       if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+      setWaveActive(false);
+      removeStaticEyeExcept(chatRoot);
+      if (chatRoot) {
+        mountStaticEye(chatRoot);
+      }
       return;
     }
+    removeStaticEyeExcept(null);
+    setWaveActive(true);
     var art = stack.querySelector(':scope > .moss-hero-art');
     if (!art) {
       var holder = DOC.createElement('div');
@@ -370,8 +374,9 @@
       art = holder.firstElementChild;
       if (art) stack.insertBefore(art, stack.firstChild);
     }
+    G.__MOSS_AMBIENCE__?.setHome?.(stack.closest('.wbbnAa_root'), qs('.moss-lens-svg', art));
     // Match the mock-up copy while keeping the stock animated whale + preview badge.
-    var headline = qs('.WOwLGG_headline', stack);
+    var headline = qs('.By2-va_headline', stack);
     if (headline) {
       var spans = headline.querySelectorAll('span');
       for (var i = 0; i < spans.length; i++) {
@@ -379,8 +384,7 @@
         if (el.children.length === 0 && el.textContent === '探索未至之境') el.textContent = '探索未知之境';
       }
     }
-    var badge = qs('.WOwLGG_previewBadge', stack);
-    if (badge && badge.children.length === 0 && badge.textContent === '预览版') badge.textContent = '探览版';
+    /* Keep the stock preview badge copy verbatim. */
   }
 
   function scheduleScan() {
@@ -406,7 +410,6 @@
       tickClock();
       drawWave();
       clockTimer = setInterval(tickClock, 1000);
-      if (!reducedMotion) waveTimer = setInterval(function () { wavePhase += 0.24; drawWave(); }, 130);
       reconcile();
       try {
         observer = new MutationObserver(scheduleScan);
@@ -423,12 +426,16 @@
       return;
     }
     created = true;
+    if (DOC.body && !DOC.body.hasAttribute('data-ds-dark-theme')) {
+      DOC.body.setAttribute('data-ds-dark-theme', '');
+    }
     try { mountApp(); } catch (e) { console.warn('[moss-ui] mount failed', e); }
   }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    G.__MOSS_AMBIENCE__?.setHome?.(null);
     if (observer) { try { observer.disconnect(); } catch (_) {} observer = null; }
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
@@ -436,10 +443,16 @@
     if (waveTimer) { clearInterval(waveTimer); waveTimer = null; }
     if (statusEl && statusEl.parentNode) statusEl.parentNode.removeChild(statusEl);
     statusEl = clockEl = waveEl = sysEl = null;
+    removeStaticEyeExcept(null);
     var art = qs('.moss-hero-art');
     if (art && art.parentNode) art.parentNode.removeChild(art);
+    var stage = qs('.moss-stage-hud');
+    if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
   }
 
+  // A desktop first-frame bundle may already own the lens and its timers.
+  // Hand off once so the injected version can update the artwork in place.
+  try { G.__MOSS_HUD__?.dispose?.(); } catch (_) {}
   G.__MOSS_HUD__ = {
     create: safe(create),
     setState: safe(setState),

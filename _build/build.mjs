@@ -17,7 +17,7 @@ const three = fs.readFileSync(threePath, 'utf8');
 const source = fs.readFileSync(sourcePath, 'utf8');
 
 const raw = [
-  'window.__ModuleLoader__.load({id:"@local/botanic-moss",factory:function(__dshRequire){',
+  'window.__ModuleLoader__.load({id:"@local/dsh-moss",factory:function(__dshRequire){',
   'var module={exports:{}};var exports=module.exports;',
   'var __THREE_BUNDLE=(function(){var module={exports:{}};var exports=module.exports;\n',
   three,

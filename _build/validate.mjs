@@ -28,7 +28,7 @@ for (const rel of files) {
 // manifest / registration consistency
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'botanic-moss/package.json'), 'utf8'));
 const client = fs.readFileSync(path.join(root, 'botanic-moss/client.js'), 'utf8');
-messages.push('pkg.name=' + pkg.name + ' clientIdMatch=' + client.includes('id:"@local/botanic-moss"'));
+messages.push('pkg.name=' + pkg.name + ' clientIdMatch=' + client.includes('id:"@local/dsh-moss"'));
 messages.push('reactExternal=' + /require\(["']react["']\)/.test(client));
 messages.push('slotPresent=' + client.includes('conversation.hero.brand.mark'));
 messages.push('threeInlined=' + client.includes('WebGLRenderer'));
