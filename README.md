@@ -1,115 +1,105 @@
-# 红色MOSS主题（dsh-moss）
+# 红色 MOSS 主题（dsh-moss）
 
-> 让 DeepSeek Harness（DSH）的每一次开启，都像 MOSS 550W 从休眠中醒来：机械眼启动、深钢蓝／朱红主界面，以及普通对话页里安静的静态背景。灵感来自《流浪地球》系列，为非官方粉丝向视觉作品。
+> 让 DeepSeek Harness（DSH）的每一次开启，都像 MOSS 550W 从休眠中醒来：机械眼启动、深钢蓝／朱红主界面，以及普通对话页里安静的静态背景。
 
-> 插件中文名：**红色MOSS主题**；英文标识：**dsh-moss**；DSH 内部注册 id：`@local/dsh-moss`。仓库中的插件目录仍叫 `botanic-moss/`（历史路径），包名与 bundle id 已改为 `dsh-moss`。
+> 当前发布包：**`@hackerpl/dsh-moss`**，交付目录为本仓库的 [`Releases/`](Releases/)。这是非官方粉丝向视觉作品，灵感来自《流浪地球》系列，与相关版权方无隶属或授权关系。
 
-A MOSS-inspired visual theme for DSH. It turns startup into a mechanical-eye wake-up sequence and keeps a restrained steel-blue/vermilion atmosphere in the main UI. Unofficial fan work inspired by *The Wandering Earth*.
+A MOSS-inspired visual theme for DeepSeek Harness (DSH). It turns startup into a mechanical-eye wake-up sequence and keeps a restrained steel-blue / vermilion atmosphere in the main UI.
 
-## 效果概览
-
-- **启动屏**：近黑工程网格、四角定位框、十字标记；three.js 搭建的机械眼（金属外壳 / 固定环 / 螺丝 / 光圈叶片 / 凸面玻璃）与 GLSL 红色光学核心；SVG 刻度、反向双弧、信号波形；`M O S S` 字标 + `TERMINAL ID 550W` + 中英双语状态。
-- **动效**：GSAP Timeline 编排「通电 → 归位 → 点亮 → 自检 → 等待」，约 1.5–2 秒；等待时外环顺时针、内环逆时针旋转，核心呼吸，波形滚动。尊重 `prefers-reduced-motion`。
-- **真实状态联动**：挂钩 `__ModuleLoader__.create()`、`entries.start`、`internal/status` 与 `prefetch`，从 `manifest.plugins` 取真实总数，`active/total` 作为进度；`MutationObserver` 观察 `[data-dsh-boot]` 作为兜底。
-- **常驻主界面**：Three.js GLSL 深空背景、随系统状态（idle/input/thinking/generating/executing/completed/error）变化的 HUD 与信号波形、设计令牌皮肤；只覆盖颜色/边框/阴影/字体/透明度，不碰布局几何。
-- **桌面首帧**：可选的对已安装 `app.asar` 做**等长原地补丁**，让 MOSS 成为桌面启动的第一帧，而不是先闪过白色 HARNESS 卡片。
-
-## 仓库结构
+## 当前项目结构
 
 ```text
 .
-├── botanic-moss/                 # DSH 插件包 @local/dsh-moss（目录名是历史路径）
-│   ├── index.js                  # 生成物（约 860 KB）：host 半，推送注入行
-│   ├── cordis.patch.yml          # bundle patch 注册
-│   ├── package.json
+├── Releases/                 # 可发布的 npm 包 / DSH bundle（唯一交付目录）
+│   ├── package.json          # @hackerpl/dsh-moss，private: false
+│   ├── cordis.patch.yml      # 插件注册行：name: '@hackerpl/dsh-moss'
+│   ├── index.js              # 生成物：内联 three / gsap 与 host 插件逻辑
 │   ├── icon.svg
-│   ├── docs/DETAIL.md            # 详细技术说明
-│   └── locale/{en,zh}.json
-├── moss-ui/                      # 常驻主界面层源码
-│   ├── ambience.src.js           # Three.js GLSL 背景
-│   ├── hud.src.js                # HUD + 系统状态联动
-│   └── theme.css                 # 设计令牌 / UI 皮肤
-├── _scratch/moss-eye/            # 启动屏源码（构建输入）
-│   ├── eye.src.js                # 机械眼视觉引擎
-│   ├── eye.css                   # 覆盖层样式
-│   └── status.src.js             # 真实加载状态适配
-├── _build/                       # 构建 / 校验 / 部署脚本
-│   ├── build-boot.mjs            # 主构建：源码 → botanic-moss/index.js
-│   ├── patch-desktop.mjs         # app.asar 首帧补丁 / 资源生成 / 还原
-│   ├── verify-desktop.mjs        # 离线校验补丁后的 serveWebDocument
-│   ├── deploy-main-ui.mjs        # 链式构建 + 资源检查
-│   ├── make-preview.mjs          # 生成独立预览页
-│   └── package.json              # three / gsap / esbuild / terser
+│   ├── locale/{en,zh}.json   # 插件标题、简介、详情页路径
+│   ├── docs/DETAIL.md        # 插件详情页正文
+│   ├── docs/preview.svg      # 详情页预览图
+│   └── README.md             # npm 页面说明
+├── moss-ui/                  # 常驻主界面层源码
+│   ├── ambience.src.js       # Three.js GLSL 背景
+│   ├── hud.src.js            # HUD 与系统状态联动
+│   └── theme.css             # 设计令牌 / UI 皮肤
+├── _scratch/moss-eye/        # 启动屏源码（eye.src.js / eye.css / status.src.js）
+├── _build/                   # 构建 / 部署 / 补丁脚本（见「构建现状」）
 └── README.md
 ```
 
-`_scratch/` 下的其他文件（截图、CDP 探针、asar 备份、浏览器配置等）是开发过程的临时产物，不纳入版本管理。
+原 `botanic-moss/`（本地插件包）与 `asar-patch/`（app.asar 补丁归档）已从工作树移除；发布产物与插件资源统一由 `Releases/` 承载。
 
-## 工作原理
+## 效果概览
 
-1. **注入**：插件在 `webserver/index-inject` 事件里推两行——`{kind:'style'}` 与 `{kind:'script', placement:'body'}`。前端 `mw(rows)` 在**插件开始加载之前**把它们写成 `<style>` / `<script>`（textContent）。此时 `[data-dsh-boot]` 已存在，但 `__ModuleLoader__.create()` 还没调用，正好是挂钩真实事件的时机。
-2. **隔离**：整屏覆盖层挂在 `document.body` 下、作为 `#root` 的兄弟节点（`position:fixed`），因此 DSH 的 `page.dispose()` 不会删掉它。three.js、gsap 与自研引擎全部内联，无任何网络请求。
-3. **降级**：WebGL 不可用时使用 SVG 加载环；加载失败则显示真实错误并恢复原卡片，以保留 DSH 自带的重试/跳过/退出。
-4. **首帧补丁（可选）**：桌面端插件注入要等 `IPC.boot` 的 `runtime.startup` 完成后才到 renderer，所以原生白卡会盖住整个 Host 启动阶段。`patch-desktop.mjs` 对 `lib/web-document-xDASl_if.js` 做**等长原地改写**（额外用 `\n//` + 空格补齐字节数），在 `<head>` 追加 `moss-boot/head.html`，并提供 `/assets/moss-boot.js`；同时把该文件在 asar header 里的两处 SHA256 换成新内容的 hash。等长改写保证后续所有条目偏移不失效。
+- **启动屏**：近黑工程网格、四角定位框、十字标记；three.js 机械眼（金属外壳 / 固定环 / 螺丝 / 光圈叶片 / 凸面玻璃）与 GLSL 红色核心；SVG 刻度、反向双弧、信号波形；`M O S S` 字标 + `TERMINAL ID 550W` + 中英双语状态。
+- **动效**：GSAP Timeline 编排「通电 → 归位 → 点亮 → 自检 → 等待」，约 1.5–2 秒；等待时外环顺时针、内环逆时针旋转，核心呼吸，波形滚动。尊重 `prefers-reduced-motion`。
+- **真实状态联动**：挂钩 `__ModuleLoader__.create()`、`entries.start`、`internal/status` 与 `prefetch`，从 `manifest.plugins` 取真实总数，`active/total` 作为进度；`MutationObserver` 观察 `[data-dsh-boot]` 作为兜底。
+- **常驻主界面**：Three.js GLSL 深空背景、随系统状态（idle/input/thinking/generating/executing/completed/error）变化的 HUD 与信号波形、设计令牌皮肤；只覆盖颜色/边框/阴影/字体/透明度，不碰布局几何。
+- **普通对话页**：只保留一层静态淡背景，不播放动画、不占用 WebGL，文字始终清晰。
+- **零运行时网络请求**：three.js 与 GSAP 已内联进 `Releases/index.js`。
 
-## 环境要求
+## 安装与使用
 
-- Node.js 18+（开发与验证环境为 Node 22），npm；
-- 已安装的 DSH Desktop（Windows），以及一个 DSH 用户 profile；
-- 依赖 `three@0.180`、`gsap@3.15.1`、`esbuild@0.25`、`terser@5.51`，全部由 `_build/package.json` 管理并内联进产物。
+包名：`@hackerpl/dsh-moss`。它是一个 DSH Host bundle，插件行已写在 [`Releases/cordis.patch.yml`](Releases/cordis.patch.yml) 中：
 
-> ⚠️ `_build` 下的脚本目前把路径写死为本机环境：`D:\Project\dsh-moss`（仓库根）与 `D:\Program Files\DSH NEXT`（DSH 安装目录）。换机器或换安装位置时，请先修改这些常量。
-
-## 安装与启用
-
-仓库中的 `botanic-moss/` 是一个标准的本地 DSH 插件包，注册 id 为 `@local/dsh-moss`。任选一种方式：
-
-- **Junction 链接（开发时即时同步）**：把 `C:\Users\<用户>\.dsh\profiles\desktop\node_modules\@local\dsh-moss` 指向 `<仓库>\botanic-moss`；
-- **pnpm 本地安装**：在 profile 中执行 `pnpm add @local/dsh-moss@link:<仓库>\botanic-moss`（会显示 `+ @local/dsh-moss 1.0.0`）。
-
-然后在 DSH 的插件管理界面启用 `@local/dsh-moss`（或由 bundle patch `cordis.patch.yml` 自动插入）。Web GUI 重载窗口即可看到新效果；`moss-boot/` 资源由 `serveWebDocument()` 每次从磁盘读取，无需重启。
-
-## 构建
-
-```powershell
-cd _build
-npm install
-cd ..
-node _build/build-boot.mjs
+```yaml
+- insert:
+    - id: dsh-moss
+      name: '@hackerpl/dsh-moss'
 ```
 
-该命令把 `moss-ui/`、`_scratch/moss-eye/` 的源码与依赖打包进 `botanic-moss/index.js`（约 860 KB），并打印 CSS / script / index 的字节数。**改源码后重新构建，不要直接编辑 `index.js`。** 构建时会拒绝 CSS/脚本中出现字面量 `</script` / `</style`，避免注入路径被截断。
+任选一种方式：
 
-可选：生成一个模拟 DSH 启动序列的独立预览页 `_scratch/moss-eye/preview.html`：
+- 在 DSH 插件管理界面添加该 bundle 并启用；
+- 若 DSH 版本只接受本地目录，先把包装进 profile，再选择安装后的目录：
+
+  ```powershell
+  npm install @hackerpl/dsh-moss
+  ```
+
+启用后重载 Web GUI 窗口：新会话页显示完整动态机械眼与光效，普通对话页保持静态背景。
+
+> 桌面首帧的 `app.asar` 等长补丁属于旧仓库中的高级可选步骤，**不包含在本 npm 包内**；相关归档已删除，当前不要直接运行补丁脚本。
+
+## 构建现状（重要）
+
+[`Releases/index.js`](Releases/index.js) 是生成物，不要手改。源码仍在 `moss-ui/` 与 `_scratch/moss-eye/`，但 `_build/` 下的脚本是按已删除的旧目录写的，**当前不能原样运行**：
+
+- `_build/build-boot.mjs` 输出仍指向 `botanic-moss/index.js`；
+- `_build/deploy-main-ui.mjs`、`_build/make-preview.mjs` 与 `_scratch/verify-*.mjs` 仍从 `botanic-moss/index.js` 读取；
+- `_build/validate.mjs` 仍检查 `botanic-moss/client.src.js`、`client.js` 等历史文件；
+- `_build/patch-desktop.mjs` 仍引用 `botanic-moss/index.js`，且回退路径依赖已删除的 `asar-patch/code/web-document.original.js`。
+
+若要重新构建，需要先把这些路径改为 `Releases/`，并重新准备补丁备份与回退依据。发布 npm 包本身不依赖这些脚本：`Releases/` 目录已经是可发布状态。
+
+## 发布 npm
+
+在 `Releases/` 目录执行：
 
 ```powershell
-node _build/make-preview.mjs
-# URL 参数：?hold 保持启动屏；?fail 模拟失败卡片；?early 提前移除 boot 根
+Set-Location 'D:\Project\dsh-moss\Releases'
+
+# 联网后确认包名/版本可用；返回 404 表示可发
+npm view @hackerpl/dsh-moss version
+
+npm login
+npm publish
 ```
 
-## 桌面首帧补丁（高级 / 可选）
+`package.json` 已设置 `private: false` 与 `publishConfig.access: public`。npm 不允许重复发布同一版本号，升级时先递增 `version`。详细说明见 [`Releases/README.md`](Releases/README.md)。
 
-```powershell
-node _build/patch-desktop.mjs           # 打补丁：写 app.asar + 生成 resources/moss-boot/
-node _build/verify-desktop.mjs          # 离线校验（无需重启 DSH）
-node _build/patch-desktop.mjs --assets-only   # 只从 index.js 重新生成 head.html / boot.js
-node _build/patch-desktop.mjs --revert        # 还原原始模块与 hash
-```
+## 兼容与许可
 
-注意事项：
-
-- **DSH 升级会覆盖 `app.asar`**，升级后需重新执行完整三步；已打过补丁的安装**不能直接重跑无参数版**（`inject anchor missing` 会失败）。
-- 写 asar 必须用**普通 node**（如 `D:\Program Files\nodejs\node.exe`）；用 Electron 的 exe 会被 asar-patched fs 拦成 `ENOENT`。
-- 补丁完成后需**完全退出并重启 DSH Desktop**（asar header 在进程启动时缓存，刷新页面无效）。不要由 agent 自行 kill 桌面进程，否则会结束当前会话。
-- 资源缺失时 `mossHead()` 返回空串、`/assets/moss-boot.js` 落 404，会自动退化为原白卡行为。
-
-## 兼容性与维护
-
-- 挂钩的是当前前端 bundle 的 `data-dsh-boot` 属性与 `__ModuleLoader__` 形状，**不是公开 API**；DSH 升级后需复查 `patch-desktop.mjs` 里的锚点与 `status.src.js` 的事件钩子。
-- 只做视觉替换，不改动窗口管理、布局、缩放和启动逻辑；常驻主题只覆盖颜色/边框/阴影/字体/透明度。
+- 适用于 Windows 上的 DSH Desktop；纯视觉层，不改动窗口管理、布局、缩放、会话内容、模型设置或权限。
+- 挂钩的是 DSH 当前前端内部的 `data-dsh-boot` / `__ModuleLoader__` 形状，并非公开 API；DSH 升级后可能需要复查。
 - `dispose()` 会取消 rAF、tween 与 observer，销毁 WebGL 上下文并移除覆盖层；DPR 上限 2，窗口隐藏/最小化时暂停渲染。
-- 详细实现说明见 [`botanic-moss/docs/DETAIL.md`](botanic-moss/docs/DETAIL.md)。
+- 插件详情页见 [`Releases/docs/DETAIL.md`](Releases/docs/DETAIL.md)。
+- three.js（MIT）与 GSAP 随产物内联，版权归各自作者所有。MOSS / 550W 形象出自《流浪地球》系列，本项目为非官方粉丝向致敬。
 
-## 依赖许可
+## 链接
 
-`three.js`（MIT）与 `gsap` 连同本项目代码一起打包进 `index.js`；其版权归各自作者所有。本项目仅在本地视觉效果层使用它们，不修改其源码。
+- [Releases 发布目录](Releases/)
+- [npm 页面说明](Releases/README.md)
+- [插件详情页文档](Releases/docs/DETAIL.md)
+- [项目仓库](https://github.com/hackerpl/dsh-moss)
