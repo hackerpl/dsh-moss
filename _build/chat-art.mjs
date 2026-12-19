@@ -43,7 +43,7 @@ export function chatArt(source) {
   };
 
   return `
-    .wbbnAa_root[data-moss-chat] {
+    .sGmPkG_root[data-moss-chat] {
       ${Object.entries(layers).map(([name, url]) => `--moss-${name}-art: ${url};`).join('\n')}
     }
     [data-moss-chat="split"] .moss-chat-camera::before {

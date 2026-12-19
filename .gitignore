@@ -16,5 +16,6 @@ _scratch/moss-eye/preview.html
 
 # 编辑器 / 系统文件
 .DS_Store
+._*
 Thumbs.db
 desktop.ini

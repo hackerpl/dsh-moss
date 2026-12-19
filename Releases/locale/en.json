@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "dsh-moss",
-    "description": "Red MOSS Theme: wake DSH like MOSS 550W — a mechanical-eye boot sequence, steel-blue/vermilion UI and a calm static chat backdrop. Inspired by The Wandering Earth; unofficial fan work.",
+    "description": "Red MOSS Theme: wake DSH like MOSS 550W — a mechanical-eye boot sequence, steel-blue/vermilion UI, and a subtle WebGL/Three.js optical chat backdrop (capped at 30 fps) that automatically falls back to static artwork when reduced motion is preferred, the window is hidden, or WebGL is unavailable. Inspired by The Wandering Earth; unofficial fan work.",
     "detail": "docs/DETAIL.md"
   }
 }

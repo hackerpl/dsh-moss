@@ -11,21 +11,28 @@
  * otherwise leave the installation stock until the plugin is enabled.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = 'D:/Project/dsh-moss';
-const ASSETS = 'D:/Program Files/DSH NEXT/resources/moss-boot';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DEFAULT_ASSETS = process.platform === 'darwin'
+  ? '/Applications/DSH NEXT.app/Contents/Resources/moss-boot'
+  : process.platform === 'win32'
+    ? 'D:/Program Files/DSH NEXT/resources/moss-boot'
+    : '';
+const ASSETS = process.env.MOSS_ASSET_DIR || DEFAULT_ASSETS;
 const run = (file, args = []) =>
-  execFileSync(process.execPath, [ROOT + '/_build/' + file, ...args], { cwd: ROOT, stdio: 'inherit' });
+  execFileSync(process.execPath, [path.join(ROOT, '_build', file), ...args], { cwd: ROOT, stdio: 'inherit' });
 
 run('build-boot.mjs');
-if (fs.existsSync(ASSETS + '/boot.js')) run('patch-desktop.mjs', ['--assets-only']);
+if (ASSETS && fs.existsSync(path.join(ASSETS, 'boot.js'))) run('patch-desktop.mjs', ['--assets-only']);
 
-const index = fs.readFileSync(ROOT + '/Releases/index.js', 'utf8');
-const client = fs.readFileSync(ROOT + '/Releases/client.js', 'utf8');
-const runtime = fs.readFileSync(ROOT + '/Releases/desktop-patch.js', 'utf8');
-const head = fs.readFileSync(ROOT + '/Releases/boot/head.html', 'utf8');
-const boot = fs.readFileSync(ROOT + '/Releases/boot/boot.js', 'utf8');
+const index = fs.readFileSync(path.join(ROOT, 'Releases/index.js'), 'utf8');
+const client = fs.readFileSync(path.join(ROOT, 'Releases/client.js'), 'utf8');
+const runtime = fs.readFileSync(path.join(ROOT, 'Releases/desktop-patch.js'), 'utf8');
+const head = fs.readFileSync(path.join(ROOT, 'Releases/boot/head.html'), 'utf8');
+const boot = fs.readFileSync(path.join(ROOT, 'Releases/boot/boot.js'), 'utf8');
 const checks = [
   ['index.js is lifecycle only', index, ['activateDesktopBoot', 'ctx.effect'], ['__MOSS_EYE__', '__MOSS_STATUS__', '__MOSS_AMBIENCE__', '__MOSS_HUD__', 'moss-stage-hud']],
   ['client.js owns main UI', client, ['__ModuleLoader__.load', '__MOSS_AMBIENCE__', '__MOSS_HUD__', 'moss-stage-hud'], ['__MOSS_EYE__', '__MOSS_STATUS__', '__MOSS_BOOT__']],

@@ -276,17 +276,17 @@
   }
 
   function findChatRoot() {
-    const root = qs('.wbbnAa_root:is([data-phase="active"],[data-phase="settling"])');
-    const body = root && qs('.wbbnAa_body:not(.wbbnAa_embeddedBody)', root);
+    const root = qs('.sGmPkG_root:is([data-phase="active"],[data-phase="settling"])');
+    const body = root && qs('.sGmPkG_body:not(.sGmPkG_embeddedBody)', root);
     if (!body) return null;
     // DSH reuses this same shell for traces, context inspectors and other
     // full-width views. Only take space for optics in the transcript.
-    const tabs = qs('.wbbnAa_viewTabs', root);
+    const tabs = qs('.sGmPkG_viewTabs', root);
     // The chat tab is pinned first. During loading it is available before
     // the virtualized list, so opening a conversation need not shift twice.
-    if (tabs && !qs('.wbbnAa_tabActive:first-child', tabs)) return null;
-    if (!tabs && qs('.wbbnAa_viewArea', body) &&
-        !qs('._8QPTvG_frame, [data-slot="conversation.chat.flow"]', body)) return null;
+    if (tabs && !qs('.sGmPkG_tabActive:first-child', tabs)) return null;
+    if (!tabs && qs('.sGmPkG_viewArea', body) &&
+        !qs('.rUrhLW_frame, [data-slot="conversation.chat.flow"]', body)) return null;
     return root;
   }
 
@@ -385,8 +385,8 @@
   function reconcile() {
     if (disposed) return;
     ensureDarkTheme();
-    var stack = qs('.wbbnAa_root[data-phase="hero"] .wbbnAa_body:not(.wbbnAa_embeddedBody) .wbbnAa_composerHero');
-    var frame = qs('.SH02IG_frame');
+    var stack = qs('.sGmPkG_root[data-phase="hero"] .sGmPkG_body:not(.sGmPkG_embeddedBody) .sGmPkG_composerHero');
+    var frame = qs('.cZt04W_frame');
     if (frame) {
       var home = stack ? '1' : '0';
       if (frame.getAttribute('data-moss-home') !== home) frame.setAttribute('data-moss-home', home);
@@ -409,9 +409,9 @@
       art = holder.firstElementChild;
       if (art) stack.insertBefore(art, stack.firstChild);
     }
-    G.__MOSS_AMBIENCE__?.setHome?.(stack.closest('.wbbnAa_root'), qs('.moss-lens-svg', art));
+    G.__MOSS_AMBIENCE__?.setHome?.(stack.closest('.sGmPkG_root'), qs('.moss-lens-svg', art));
     // Match the mock-up copy while keeping the stock animated whale + preview badge.
-    var headline = qs('.By2-va_headline', stack);
+    var headline = qs('.rLvTMG_headline', stack);
     if (headline) {
       var spans = headline.querySelectorAll('span');
       for (var i = 0; i < spans.length; i++) {

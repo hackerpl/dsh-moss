@@ -1,6 +1,6 @@
 /* MOSS 550W V2. The conversation itself is the artboard. Nothing here
    participates in the window's sidebar or tool-panel grid. */
-.wbbnAa_root[data-moss-chat] {
+.sGmPkG_root[data-moss-chat] {
   container: moss-chat / inline-size;
   box-sizing: border-box;
   isolation: isolate;
@@ -56,16 +56,16 @@
 
 /* The glass underlaps the two header rails. Use the host's measured seat
    height so attachments, approvals and multiline drafts move the lower rim. */
-.wbbnAa_root[data-moss-chat] {
-  & .wbbnAa_header { z-index: 1; }
-  & .wbbnAa_body:not(.wbbnAa_embeddedBody) {
+.sGmPkG_root[data-moss-chat] {
+  & .sGmPkG_header { z-index: 1; }
+  & .sGmPkG_body:not(.sGmPkG_embeddedBody) {
     isolation: isolate;
     margin-inline-start: calc(-1 * var(--moss-tray-overhang));
     --dsh-chat-content-width-resolved: var(--dsh-chat-user-width, min(1200px, 100cqi - clamp(46px, 10.14cqi, 112px)));
     --dsh-composer-card-max-width: calc(var(--dsh-chat-content-width) + 126px);
     --dsh-composer-side-clearance: 4px;
   }
-  & .wbbnAa_scrollBody {
+  & .sGmPkG_scrollBody {
     margin-inline-end: 13px;
     scrollbar-color: auto;
     &::before {
@@ -88,16 +88,16 @@
       box-shadow: inset 0 0 0 1px #8f9296;
     }
   }
-  & .wbbnAa_viewArea {
+  & .sGmPkG_viewArea {
     margin-inline-start: var(--moss-tray-overhang);
     min-width: 0;
   }
-  & ._8QPTvG_scroll {
+  & .rUrhLW_scroll {
     padding: clamp(15px, 2.1cqi, 23px) clamp(22px, 3.4cqi, 38px) 14px clamp(28px, 4.3cqi, 48px);
   }
   @container moss-chat (width < 560px) {
-    & .wbbnAa_scrollBody { margin-inline-end: 2px; }
-    & .wbbnAa_scrollBody::before { inset-inline: -4px 2px; }
-    & ._8QPTvG_scroll { padding-inline: 16px; }
+    & .sGmPkG_scrollBody { margin-inline-end: 2px; }
+    & .sGmPkG_scrollBody::before { inset-inline: -4px 2px; }
+    & .rUrhLW_scroll { padding-inline: 16px; }
   }
 }
