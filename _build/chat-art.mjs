@@ -42,9 +42,17 @@ export function chatArt(source) {
     foot: art('880 1070 912 10', part('<path d="M880 1079', '</g>')),
   };
 
+  // Share only chrome. Keep camera and composer layers local to active chats.
+  const vars = names => names.map(name => `--moss-${name}-art: ${layers[name]};`).join('\n');
   return `
+    :root {
+      ${vars(['glass', 'title', 'active'])}
+    }
     .sGmPkG_root[data-moss-chat] {
-      ${Object.entries(layers).map(([name, url]) => `--moss-${name}-art: ${url};`).join('\n')}
+      ${vars(['index', 'seam', 'panel', 'tabs', 'tray', 'foot'])}
+    }
+    .sGmPkG_root[data-moss-view] {
+      ${vars(['panel', 'tabs', 'tray', 'foot'])}
     }
     [data-moss-chat="split"] .moss-chat-camera::before {
       background-image: ${art(aperture, overlay)}, url("${photo}");

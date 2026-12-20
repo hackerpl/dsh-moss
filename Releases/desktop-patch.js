@@ -32,7 +32,6 @@ if (process.versions && process.versions.electron) {
 
 export const PACKAGE_NAME = '@hackerpl/dsh-moss';
 export const PLUGIN_ROW_ID = 'dsh-moss';
-const DEFAULT_ARCHIVE = 'D:/Program Files/DSH NEXT/resources/app.asar';
 const MODULE_MARK = 'async function mossHead()';
 const BOOT_HEAD = 'head.html';
 const BOOT_JS = 'boot.js';
@@ -46,7 +45,7 @@ function existingDir(value) {
 }
 
 /** Locate the installed archive, profile and resources without trusting cwd. */
-export function resolveInstallPaths(env = process.env, argv = process.argv) {
+export function resolveInstallPaths(env = process.env, argv = process.argv, archiveOverride) {
   const argvList = Array.isArray(argv) ? argv : [];
   const argvArchive = argvList.find((arg) => /[/\\]app\.asar$/i.test(arg));
   let profileDir = env.MOSS_PROFILE_DIR || '';
@@ -56,20 +55,20 @@ export function resolveInstallPaths(env = process.env, argv = process.argv) {
       profileDir = argvList[i + 1];
     }
   }
-  const archive = env.DSH_ASAR || argvArchive || DEFAULT_ARCHIVE;
-  const resources = path.dirname(archive);
+  // A Web host may run on a machine with Desktop installed. Never guess its path.
+  const archive = archiveOverride || env.DSH_ASAR || argvArchive || '';
   return {
     archive,
     profileDir,
-    assetDir: env.MOSS_ASSET_DIR || path.join(resources, 'moss-boot'),
+    assetDir: env.MOSS_ASSET_DIR || (archive && path.join(path.dirname(archive), 'moss-boot')),
   };
 }
 
 function optionsWith(opts) {
   const o = opts || {};
-  const install = resolveInstallPaths(o.env || process.env, o.argv || process.argv);
+  const install = resolveInstallPaths(o.env || process.env, o.argv || process.argv, o.archive);
   return {
-    archive: o.archive || install.archive,
+    archive: install.archive,
     assetDir: o.assetDir || install.assetDir,
     stateDir: o.stateDir || (o.env || process.env).MOSS_PATCH_STATE_DIR
       || path.join(os.homedir(), '.dsh', 'moss-boot-patch'),
@@ -492,9 +491,11 @@ function patchDisablesRow(text, rowId, packageName) {
  * therefore keeps the boot patch in place.
  */
 export function activateDesktopBoot(opts) {
-  const o = opts || {};
+  const p = optionsWith(opts);
+  // Skip both lifecycle hooks outside Desktop, including disposal on Web shutdown.
+  if (!p.archive || !archiveFs.existsSync(p.archive)) return { dispose() {} };
   try {
-    const result = ensureDesktopBoot(o);
+    const result = ensureDesktopBoot(p);
     console.info('[moss-desktop] boot patch:', result.status, '(' + result.archive + ')');
   } catch (error) {
     console.warn('[moss-desktop] auto-patch failed:', error && error.stack ? error.stack : error);
@@ -504,7 +505,6 @@ export function activateDesktopBoot(opts) {
     dispose() {
       if (disposed) return;
       disposed = true;
-      const p = optionsWith(o);
       if (!p.profileDir) {
         console.warn('[moss-desktop] auto-revert skipped: desktop profile path is unknown');
         return;
@@ -515,7 +515,7 @@ export function activateDesktopBoot(opts) {
           timer = null;
           try {
             if (isPluginEnabled(p.profileDir)) return;
-            const result = revertDesktopBoot(o);
+            const result = revertDesktopBoot(p);
             console.info('[moss-desktop] boot patch:', result.status);
           } catch (error) {
             console.warn('[moss-desktop] auto-revert failed:', error && error.stack ? error.stack : error);

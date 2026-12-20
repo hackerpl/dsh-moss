@@ -8,20 +8,22 @@
  *   node _build/patch-desktop.mjs --revert      restore stock serveWebDocument
  *
  * Only boot/{head.html,boot.js} are copied to resources/moss-boot. The main-UI
- * theme/HUD/ambience stay in Releases/index.js and never enter app.asar.
+ * theme/HUD/ambience stay in Releases/client.js and never enter app.asar.
  * DSH_ASAR overrides the archive path for tests; the byte-for-byte full backup
  * is managed separately by backup-asar.mjs / restore-asar.mjs.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensureDesktopBoot, revertDesktopBoot, resolveInstallPaths } from '../Releases/desktop-patch.js';
+import { ensureDesktopBoot, revertDesktopBoot } from '../Releases/desktop-patch.js';
+import { archive, assetDir } from './desktop-paths.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = new Set(process.argv.slice(2));
-const install = resolveInstallPaths(process.env, process.argv);
-const archive = install.archive;
-const assetDir = install.assetDir;
+if (!assetDir || (!args.has('--assets-only') && !archive)) {
+  console.error('[moss-patch] Set DSH_ASAR to the installed app.asar path.');
+  process.exit(1);
+}
 
 if (args.has('--assets-only')) {
   const from = path.join(ROOT, 'Releases', 'boot');

@@ -27,6 +27,7 @@
     uniform vec3 uEye;
     uniform float uTime, uDpr, uPulse;
     const float TAU = 6.2831853;
+    const float INV_TAU = 0.15915494;
     vec4 toClip(vec2 p) {
       return vec4(p / uSize * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
     }
@@ -45,53 +46,59 @@
     }
   `;
   const fieldFragment = uniforms + `
+    uniform vec2 uSweepP, uFlash, uBeatAmp, uGridSpan;
+    uniform vec3 uEcho;
+    uniform vec4 uEyeInvW;
     varying vec2 vUv;
-    float glow(float x, float width) {
-      float d = x / width;
+    float glowInv(float x, float invWidth) {
+      float d = x * invWidth;
       return 1. / (1. + d * d);
     }
-    float sweep(float angle, float dist, float radius, float speed) {
-      float tail = fract((speed * uTime - angle) / TAU);
-      float line = glow(dist - radius, .98);
-      return (line + .23 * glow(dist - radius, 5.))
+    float sweep(float angle, float dist, float radius, float phase) {
+      float tail = fract((phase - angle) * INV_TAU);
+      float delta = dist - radius;
+      float line = glowInv(delta, 1.0204082);
+      return (line + .23 * glowInv(delta, .2))
            * (exp(-tail * 17.) + .9 * exp(-tail * 185.));
     }
     void main() {
       vec2 p = vUv * uSize;
-      vec2 d = p - uEye.xy;
-      float r = length(d);
-      float k = max(uEye.z, .25);
-      float t = uTime;
       vec3 red = vec3(1., .045, .068);
       vec3 color = vec3(0.);
 
       // White-hot signals run in opposite directions along the etched grid.
-      float row = floor((p.y - 14.5) / 32. + .5);
+      // Skip 55% of rows that never emit a signal.
+      float row = floor((p.y - 14.5) * .03125 + .5);
       float seed = fract(row * .618034);
-      float line = p.y - 14.5 - row * 32.;
       float slot = fract(seed * 37.71);
-      float dir = sign(seed - .5);
-      float travel = fract(t * (.105 + slot * .16) + seed * 17.);
-      float x = (p.x - uSize.x * .5) * dir - (travel - .5) * (uSize.x + 280.);
-      float contact = glow(x, 2.3) * glow(line, 1.45);
-      float trace = glow(line, .75) * exp(-abs(x) * (x > 0. ? .28 : .018));
-      float margin = smoothstep(.15, .40, abs(vUv.x - .5));
-      color += step(.55, slot) * (.15 + margin * .8)
-        * (red * (.68 * trace + .13 * glow(line, 6.) * glow(x, 22.)) + vec3(1., .56, .37) * contact);
+      if (slot >= .55) {
+        float line = p.y - 14.5 - row * 32.;
+        float dir = sign(seed - .5);
+        float travel = fract(uTime * (.105 + slot * .16) + seed * 17.);
+        float x = (p.x - uGridSpan.x) * dir - (travel - .5) * uGridSpan.y;
+        float contact = glowInv(x, .4347826) * glowInv(line, .6896552);
+        float trace = glowInv(line, 1.3333333) * exp(-abs(x) * (x > 0. ? .28 : .018));
+        float margin = smoothstep(.15, .40, abs(vUv.x - .5));
+        color += (.15 + margin * .8)
+          * (red * (.68 * trace + .13 * glowInv(line, .1666667) * glowInv(x, .0454545)) + vec3(1., .56, .37) * contact);
+      }
 
       if (uEye.z > 0.) {
-        float angle = atan(d.y, d.x);
-        float ring = sweep(angle, r, 153. * k, 1.08) + .85 * sweep(-angle + 1.7, r, 134. * k, .79);
-        float beat = .5 + .5 * cos(t * 2.55);
-        float wave = fract(t * .305 + .08);
-        float echo = glow(r - (136. + wave * 322.) * k, 1.5 + 2.5 * wave)
-                   * (1. - wave) * smoothstep(0., .12, wave);
-        float flash = glow(r - (134. + 380. * uPulse) * k, 4.) * (1. - uPulse);
-        float haze = glow(r - 135. * k, 62. * k) * (.075 + .08 * beat);
-        float axis = glow(d.y, 16. * k) * glow(d.x, uSize.x * .29);
-        float mask = 1. - smoothstep(145., 222., d.y / k);
-        color += mask * (red * (haze + .19 * echo + .62 * flash + axis * (.15 + .14 * beat))
-                      + vec3(1., .155, .10) * ring);
+        float k = max(uEye.z, .25);
+        vec2 d = p - uEye.xy;
+        // mask = 1. - smoothstep(145., 222., d.y / k) is strictly 0 for d.y >= 222. * k.
+        if (d.y < 222. * k) {
+          float r = length(d);
+          float angle = atan(d.y, d.x);
+          float ring = sweep(angle, r, 153. * k, uSweepP.x) + .85 * sweep(-angle, r, 134. * k, uSweepP.y);
+          float echo = glowInv(r - uEcho.x, uEcho.y) * uEcho.z;
+          float flash = uFlash.y > 0. ? glowInv(r - uFlash.x, .25) * uFlash.y : 0.;
+          float haze = glowInv(r - 135. * k, uEyeInvW.x) * uBeatAmp.x;
+          float axis = glowInv(d.y, uEyeInvW.y) * glowInv(d.x, uEyeInvW.z);
+          float mask = 1. - smoothstep(145., 222., d.y * uEyeInvW.w);
+          color += mask * (red * (haze + echo + flash + axis * uBeatAmp.y)
+                        + vec3(1., .155, .10) * ring);
+        }
       }
       gl_FragColor = light(color);
     }
@@ -167,6 +174,7 @@
     void main() {
       vec2 p = gl_PointCoord - .5;
       float d = dot(p, p);
+      if (d > .35) discard;
       gl_FragColor = light(vTint * (exp(-d * 170.) + .27 * exp(-d * 19.)));
     }
   `;
@@ -216,14 +224,25 @@
       passive: true, signal: listeners.signal
     });
     let observer, visibility, renderer, scene, camera, rays, dust, U, bounds;
-    let raf = 0, visible = true, disposed = false, failed = false;
+    let raf = 0, running = false, visible = true, disposed = false, failed = false;
     let time = 0, lastFrame = 0, pulse = 0, velocity = 1, tx = 0, ty = 0;
+    let initialized = false;
+    const sched = G.__MOSS_SCHEDULER__;
+    const useSched = !!(sched && typeof sched.add === 'function');
+    const TASK_ID = 'ambience-gl';
+    const FRAME_MS = 1000 / 30 - 1;
     const active = () => !disposed && enabled && !document.hidden && visible
       && root.isConnected && bounds?.width > 0 && bounds?.height > 0;
 
+    function stopLoop() {
+      running = false;
+      if (useSched) sched.setActive(TASK_ID, false);
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }
+
     function release() {
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
+      stopLoop();
+      if (useSched) sched.remove(TASK_ID);
       if (scene) {
         for (const obj of scene.children) {
           obj.geometry.dispose();
@@ -255,11 +274,17 @@
         throw new Error(gl.getShaderInfoLog(vert) || gl.getShaderInfoLog(frag) || gl.getProgramInfoLog(program));
       };
       scene = new T.Scene();
+      scene.matrixWorldAutoUpdate = false;
       camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      camera.matrixAutoUpdate = false;
+      camera.updateMatrixWorld();
       U = {
         uSize: { value: new T.Vector2() }, uEye: { value: new T.Vector3() },
         uPointer: { value: new T.Vector2() }, uTime: { value: time },
-        uDpr: { value: 1 }, uPulse: { value: pulse }
+        uDpr: { value: 1 }, uPulse: { value: pulse },
+        uSweepP: { value: new T.Vector2() }, uFlash: { value: new T.Vector2() },
+        uBeatAmp: { value: new T.Vector2() }, uGridSpan: { value: new T.Vector2() },
+        uEcho: { value: new T.Vector3() }, uEyeInvW: { value: new T.Vector4() },
       };
       function add(Kind, geometry, vertexShader, fragmentShader) {
         const material = new T.ShaderMaterial({
@@ -269,12 +294,56 @@
         });
         const obj = new Kind(geometry, material);
         obj.frustumCulled = false; // vertices are projected entirely by the shader
+        obj.matrixAutoUpdate = false;
         scene.add(obj);
         return obj;
       }
       add(T.Mesh, new T.PlaneGeometry(2, 2), fieldVertex, fieldFragment);
       rays = add(T.Mesh, makeStrands(), strandVertex, strandFragment);
       dust = add(T.Points, makeDust(), dustVertex, dustFragment);
+      if (useSched) {
+        sched.add(TASK_ID, {
+          intervalMs: FRAME_MS,
+          active: false,
+          fn: (now, dt) => renderStep(now, dt),
+          onError: (err) => fallback(err),
+        });
+      }
+    }
+
+    function updateFieldUniforms() {
+      const k = Math.max(U.uEye.value.z, 0.25);
+      const t = time;
+      const beat = 0.5 + 0.5 * Math.cos(t * 2.55);
+      const wave = (t * 0.305 + 0.08) % 1;
+      const wNorm = wave < 0 ? wave + 1 : wave;
+      const sEdge = wNorm <= 0 ? 0 : (wNorm >= 0.12 ? 1 : (wNorm / 0.12) * (wNorm / 0.12) * (3 - 2 * (wNorm / 0.12)));
+      U.uSweepP.value.set(1.08 * t, 0.79 * t - 1.7);
+      U.uEcho.value.set((136 + wNorm * 322) * k, 1 / (1.5 + 2.5 * wNorm), 0.19 * (1 - wNorm) * sEdge);
+      U.uFlash.value.set((134 + 380 * pulse) * k, pulse >= 1 ? 0 : 0.62 * (1 - pulse));
+      U.uBeatAmp.value.set(0.075 + 0.08 * beat, 0.15 + 0.14 * beat);
+      const invK = 1 / k;
+      const w = U.uSize.value.x;
+      U.uEyeInvW.value.set(invK / 62, invK / 16, w > 0 ? 1 / (w * 0.29) : 0, invK);
+    }
+
+    function renderStep(now, dt) {
+      if (!active() || !renderer || reduced()) {
+        stopLoop();
+        return;
+      }
+      lastFrame = now;
+      velocity += (speed[state] - velocity) * (1 - Math.exp(-dt * 4));
+      time += dt * velocity;
+      pulse = Math.min(1, pulse + dt / 1.2);
+      U.uTime.value = time;
+      U.uPulse.value = pulse;
+      const p = U.uPointer.value;
+      const ease = 1 - Math.exp(-dt * 5);
+      p.x += (tx - p.x) * ease;
+      p.y += (ty - p.y) * ease;
+      updateFieldUniforms();
+      renderer.render(scene, camera);
     }
 
     function frame(now) {
@@ -282,19 +351,8 @@
       if (!active() || !renderer || reduced()) return;
       try {
         const ms = now - lastFrame;
-        if (ms >= 1000 / 30 - 1) {
-          const dt = Math.min(ms * .001, .08);
-          lastFrame = now;
-          velocity += (speed[state] - velocity) * (1 - Math.exp(-dt * 4));
-          time += dt * velocity;
-          pulse = Math.min(1, pulse + dt / 1.2);
-          U.uTime.value = time;
-          U.uPulse.value = pulse;
-          const p = U.uPointer.value;
-          const ease = 1 - Math.exp(-dt * 5);
-          p.x += (tx - p.x) * ease;
-          p.y += (ty - p.y) * ease;
-          renderer.render(scene, camera);
+        if (ms >= FRAME_MS) {
+          renderStep(now, Math.min(ms * 0.001, 0.08));
         }
         raf = requestAnimationFrame(frame);
       } catch (error) { fallback(error); }
@@ -303,12 +361,22 @@
     function refresh() {
       if (disposed) return;
       try {
-        bounds = box.getBoundingClientRect();
+        // Retain CSS animation objects and the last rendered frame during suspension.
+        const paused = document.hidden || !visible;
+        if (paused) {
+          stopLoop();
+          root.toggleAttribute('data-moss-paused', true);
+          return;
+        }
+        // Batch layout reads before any DOM writes to avoid forced synchronous reflow.
+        const nextBounds = box.getBoundingClientRect();
+        const rect = lens.getBoundingClientRect();
+        bounds = nextBounds;
         const animate = active() && !reduced();
+        root.removeAttribute('data-moss-paused');
         root.toggleAttribute('data-moss-motion', !!animate);
         if (!animate) {
-          if (raf) cancelAnimationFrame(raf);
-          raf = 0;
+          stopLoop();
           canvas.hidden = true;
           return;
         }
@@ -316,7 +384,6 @@
         if (!renderer) init();
         const { width: w, height: h } = bounds;
         // The SVG's axis is at (0,0) in its -320 -174 640 378 viewBox.
-        const rect = lens.getBoundingClientRect();
         const k = rect.width / 640;
         rays.visible = k > 0;
         U.uEye.value.set(rect.left + rect.width / 2 - bounds.left,
@@ -325,13 +392,18 @@
         if (U.uSize.value.x !== w || U.uSize.value.y !== h || U.uDpr.value !== dpr) {
           U.uDpr.value = dpr;
           U.uSize.value.set(w, h);
+          U.uGridSpan.value.set(w * 0.5, w + 280);
           renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false);
           dust.geometry.setDrawRange(0, Math.min(440, Math.round(w * h / 3000)));
         }
         canvas.hidden = false;
-        if (!raf) {
-          lastFrame = performance.now() - 34;
-          frame(performance.now());
+        if (!running) {
+          running = true;
+          const now = performance.now();
+          renderStep(now, initialized ? 0 : 0.034);
+          initialized = true;
+          if (useSched) sched.setActive(TASK_ID, true);
+          else if (!raf) { lastFrame = now; raf = requestAnimationFrame(frame); }
         }
       } catch (error) { fallback(error); }
     }
@@ -342,13 +414,14 @@
       observer?.disconnect();
       visibility?.disconnect();
       root.removeAttribute('data-moss-motion');
+      root.removeAttribute('data-moss-paused');
       box.remove();
       release();
     }
 
     try {
       listen(root, 'pointermove', e => {
-        if (!raf) return;
+        if (!running || !bounds || !bounds.width || !bounds.height) return;
         tx = (e.clientX - bounds.left) / bounds.width * 2 - 1;
         ty = (e.clientY - bounds.top) / bounds.height * 2 - 1;
       });

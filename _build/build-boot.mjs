@@ -13,7 +13,7 @@
  *            plugin's enabled/disabled state without touching app.asar.
  *
  * Sources: _scratch/moss-eye/{eye.src.js,eye.css,status.src.js},
- *          moss-ui/{ambience.src.js,hud.src.js,theme.css,chat-*},
+ *          moss-ui/{ambience.src.js,hud.src.js,*.css,chat-*},
  *          design/MOSS-550W-V2.svg (decoration layers only),
  *          _build/desktop-patch.src.mjs (copied verbatim to Releases).
  */
@@ -27,18 +27,30 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SRC = path.join(ROOT, '_scratch', 'moss-eye');
 const UI = path.join(ROOT, 'moss-ui');
 const OUT = path.join(ROOT, 'Releases');
-const read = (file) => fs.readFileSync(file, 'utf8');
+function read(file) {
+  // Shared volumes can return a zero-padded final block past the file's EOF.
+  // Never embed that padding in a CSS string or silently truncate a source.
+  const size = fs.statSync(file).size;
+  const data = fs.readFileSync(file);
+  if (data.length < size || data.subarray(size).some(byte => byte !== 0)
+      || data.subarray(0, size).includes(0) || fs.statSync(file).size !== size) {
+    throw new Error(`[moss-build] invalid or incomplete text read: ${file}`);
+  }
+  return data.toString('utf8', 0, size);
+}
 
 const eyeCss = read(path.join(SRC, 'eye.css'));
 const themeCss = [
-  read(path.join(UI, 'theme.css')),
+  ...['theme', 'rails', 'pages', 'overlays', 'analytics'].map(name => read(path.join(UI, name + '.css'))),
   chatArt(read(path.join(ROOT, 'design', 'MOSS-550W-V2.svg'))),
   read(path.join(UI, 'chat.css')),
   read(path.join(UI, 'chat-controls.css')),
   read(path.join(UI, 'chat-messages.css')),
+  read(path.join(UI, 'views.css')),
 ].join('\n');
 const eye = read(path.join(SRC, 'eye.src.js'));
 const status = read(path.join(SRC, 'status.src.js'));
+const scheduler = read(path.join(UI, 'scheduler.src.js'));
 const ambience = read(path.join(UI, 'ambience.src.js'));
 const optics = read(path.join(UI, 'chat-optics.src.js'));
 const hud = read(path.join(UI, 'hud.src.js'));
@@ -83,15 +95,30 @@ const uiGlue = `
 })();
 `;
 
-async function bundleBoot(entry, sourcefile) {
+async function bundleVisuals(entry, sourcefile, boot = false) {
+  // Export only the primitives used by the two classic-script engines.
+  const primitives = [
+    'AdditiveBlending', 'Mesh', 'OrthographicCamera', 'PlaneGeometry',
+    'Scene', 'ShaderMaterial', 'Vector2', 'WebGLRenderer',
+  ];
+  if (!boot) primitives.push('BufferAttribute', 'BufferGeometry', 'DoubleSide',
+    'Float32BufferAttribute', 'MathUtils', 'NoBlending', 'Points', 'Vector3', 'Vector4');
+  const names = primitives.join(', ');
   const result = await build({
     stdin: {
       contents: [
-        `import * as THREE from 'three';`,
-        `import gsapModule from 'gsap';`,
-        `globalThis.__MOSS_THREE = THREE;`,
-        `globalThis.__MOSS_GSAP = gsapModule && (gsapModule.gsap || gsapModule.default || gsapModule);`,
+        `import { ${names} } from 'three';`,
+        boot ? `import { gsap } from 'gsap';` : '',
+        `const previousThree = globalThis.__MOSS_THREE;`,
+        boot ? `const previousGsap = globalThis.__MOSS_GSAP;` : '',
+        'try {',
+        `globalThis.__MOSS_THREE = { ${names} };`,
+        boot ? 'globalThis.__MOSS_GSAP = gsap;' : '',
         entry,
+        '} finally {',
+        'globalThis.__MOSS_THREE = previousThree;',
+        boot ? 'globalThis.__MOSS_GSAP = previousGsap;' : '',
+        '}',
       ].join('\n'),
       resolveDir: path.join(ROOT, '_build'),
       sourcefile,
@@ -102,7 +129,7 @@ async function bundleBoot(entry, sourcefile) {
     platform: 'browser',
     target: ['es2020'],
     minify: true,
-    legalComments: 'none',
+    legalComments: 'eof',
     write: false,
     logLevel: 'warning',
   });
@@ -115,13 +142,13 @@ function assertSafe(label, text) {
 }
 
 // ---- boot-only bundle (the only payload that goes anywhere near app.asar) ----
-const bootScript = await bundleBoot([eye, status, bootGlue].join('\n'), 'moss-eye-entry.js');
+const bootScript = await bundleVisuals([eye, status, bootGlue].join('\n'), 'moss-eye-entry.js', true);
 assertSafe('eye.css', eyeCss);
 assertSafe('boot.js', bootScript);
 if (!bootScript.includes('__MOSS_EYE__') || !bootScript.includes('__MOSS_STATUS__')) {
   throw new Error('[moss-build] boot.js missing eye/status modules');
 }
-for (const forbidden of ['__MOSS_HUD__', '__MOSS_AMBIENCE__', '__MOSS_CHAT_OPTICS__', 'moss-stage-hud']) {
+for (const forbidden of ['__MOSS_HUD__', '__MOSS_AMBIENCE__', '__MOSS_CHAT_OPTICS__', '__MOSS_SCHEDULER__', 'moss-stage-hud']) {
   if (bootScript.includes(forbidden)) throw new Error(`[moss-build] boot.js unexpectedly contains ${forbidden}`);
 }
 
@@ -138,11 +165,11 @@ const bootHead = [
 ].join('\n');
 
 // ---- main-UI bundle: a real DSH Client module, never baked into app.asar ----
-const uiScript = await bundleBoot([ambience, optics, hud, uiGlue].join('\n'), 'moss-ui-entry.js');
+const uiScript = await bundleVisuals([scheduler, ambience, optics, hud, uiGlue].join('\n'), 'moss-ui-entry.js');
 assertSafe('theme.css', themeCss);
 assertSafe('ui.js', uiScript);
-if (!uiScript.includes('__MOSS_HUD__') || !uiScript.includes('__MOSS_AMBIENCE__') || !uiScript.includes('__MOSS_CHAT_OPTICS__')) {
-  throw new Error('[moss-build] UI bundle missing HUD/ambience/chat modules');
+if (!uiScript.includes('__MOSS_HUD__') || !uiScript.includes('__MOSS_AMBIENCE__') || !uiScript.includes('__MOSS_CHAT_OPTICS__') || !uiScript.includes('__MOSS_SCHEDULER__')) {
+  throw new Error('[moss-build] UI bundle missing HUD/ambience/chat/scheduler modules');
 }
 for (const forbidden of ['__MOSS_EYE__', '__MOSS_BOOT__']) {
   if (uiScript.includes(forbidden)) throw new Error(`[moss-build] UI bundle unexpectedly contains ${forbidden}`);
@@ -176,6 +203,7 @@ const clientScript = [
   '          const hud = G.__MOSS_HUD__;',
   '          const optics = G.__MOSS_CHAT_OPTICS__;',
   '          const ambience = G.__MOSS_AMBIENCE__;',
+  '          const scheduler = G.__MOSS_SCHEDULER__;',
   '          return () => {',
   '            try {',
   '              if (G.__MOSS_HUD__ === hud) {',
@@ -190,6 +218,12 @@ const clientScript = [
   '                G.__MOSS_AMBIENCE__ = undefined;',
   '              }',
   '            } catch (error) { console.warn("[moss-ui] ambience dispose failed", error); }',
+  '            try {',
+  '              if (G.__MOSS_SCHEDULER__ === scheduler) {',
+  '                G.__MOSS_SCHEDULER__?.dispose?.();',
+  '                G.__MOSS_SCHEDULER__ = undefined;',
+  '              }',
+  '            } catch (error) { console.warn("[moss-ui] scheduler dispose failed", error); }',
   '            try { style.remove(); } catch (_) {}',
   '          };',
   '        }, "dsh-moss: main UI");',
@@ -215,20 +249,53 @@ fs.writeFileSync(path.join(OUT, 'client.js'), clientScript);
 const header = `/**
  * @hackerpl/dsh-moss — Host half (generated by _build/build-boot.mjs).
  *
- * This Host half owns only the Desktop boot-patch lifecycle. The main-UI
+ * This Host half owns the Desktop boot-patch lifecycle and a lazy read-only
+ * /api/moss.telemetry endpoint for the home statusbar. The main-UI
  * theme/ambience/HUD lives in the Client half (client.js), which DSH's module
  * graph mounts and disposes as the plugin is enabled or disabled. The Desktop
  * first-frame eye is installed separately in app.asar by desktop-patch.js,
  * using ONLY the boot-only assets in boot/.
  */
 `;
+const telemetryBundle = await build({
+  entryPoints: [path.join(ROOT, '_build', 'telemetry.src.mjs')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  write: false,
+  logLevel: 'silent',
+});
+const telemetryCode = telemetryBundle.outputFiles[0].text
+  .replace(/\bexport\s*\{[^}]*\}\s*;?\s*$/, '');
 const body = [
   header,
   `import { activateDesktopBoot } from './desktop-patch.js';`,
+  telemetryCode.trim(),
   `export function apply(ctx) {`,
   `  ctx.effect(() => {`,
   `    const guard = activateDesktopBoot();`,
   `    return () => { try { guard.dispose(); } catch (error) { console.warn('[moss-desktop] dispose failed', error); } };`,
+  `  }, 'dsh-moss: desktop boot patch');`,
+  `  ctx.inject(['connection'], (c) => {`,
+  `    const telemetry = createTelemetryService();`,
+  `    c.effect(() => {`,
+  `      const off = c.connection.fetch.register({`,
+  `        path: '/api/moss.telemetry',`,
+  `        methods: ['GET'],`,
+  `        requestBody: 'buffered',`,
+  `        fetch: async () => new Response(JSON.stringify(telemetry.snapshot()), {`,
+  `          status: 200,`,
+  `          headers: {`,
+  `            'content-type': 'application/json; charset=utf-8',`,
+  `            'cache-control': 'no-store',`,
+  `          },`,
+  `        }),`,
+  `      });`,
+  `      return () => {`,
+  `        try { if (typeof off === 'function') off(); } catch (_) {}`,
+  `        try { telemetry.dispose(); } catch (_) {}`,
+  `      };`,
+  `    }, 'dsh-moss: telemetry route');`,
   `  });`,
   `}`,
 ].join('\n');

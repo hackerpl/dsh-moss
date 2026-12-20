@@ -1,6 +1,6 @@
 /* MOSS-550W-V2 layers 04, 09 and 10. All artwork is behind DSH's own
    controls. Keep the grid, draggable regions and growing composer intact. */
-.sGmPkG_root[data-moss-chat] {
+.sGmPkG_root:is([data-moss-chat], [data-moss-view]) {
   --moss-key: linear-gradient(#686a6b, #44464a 4%, #333438 8%, #1d1e21 60%, #191b1e 94%, #090a0c);
 
   & .sGmPkG_header:not(.sGmPkG_headerBlank) {
@@ -154,7 +154,7 @@
 
   /* The seat is sticky inside the message scroller. Paint its full width
      below the glass lip, even when the user narrows the editable card. */
-  & .sGmPkG_composerSeat {
+  & .sGmPkG_composerSeat:has(.VbV8-q_root) {
     padding-top: 8px;
     background: linear-gradient(transparent, #101114 5px);
   }

@@ -205,21 +205,22 @@
 }
 
 /* The reference sweeps four seconds per cycle, crossing the 6px step
-   at 2.7s. Only the last completed turn gets a moving highlight. */
-@media (prefers-reduced-motion: no-preference) {
-  @container moss-chat (width >= 480px) {
-    .sGmPkG_root[data-moss-chat][data-moss-chat-motion]
-      :nth-last-child(1 of [data-chat-flow-kind="turn-process"]) .ClBXCa_root::after {
-      content: "";
-      position: absolute;
-      pointer-events: none;
-      left: -24px;
-      bottom: -3px;
-      width: 48px;
-      height: 20px;
-      background: radial-gradient(ellipse, #fff3de 0%, #ff7567 9%, #ff291a70 25%, transparent 72%);
-      animation: moss-chat-summary-light 4s linear infinite;
-    }
+   at 2.7s. Only the last completed turn gets a moving highlight.
+   Gated on [data-moss-chat-motion] so __MOSS_RESPECT_REDUCED_MOTION__ and the
+   ambience toggle still disable it cleanly, while playing when OS animations
+   are off (matching the boot eye and home ambience). */
+@container moss-chat (width >= 480px) {
+  .sGmPkG_root[data-moss-chat][data-moss-chat-motion]
+    :nth-last-child(1 of [data-chat-flow-kind="turn-process"]) .ClBXCa_root::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    left: -24px;
+    bottom: -3px;
+    width: 48px;
+    height: 20px;
+    background: radial-gradient(ellipse, #fff3de 0%, #ff7567 9%, #ff291a70 25%, transparent 72%);
+    animation: moss-chat-summary-light 4s linear infinite !important;
   }
 }
 @keyframes moss-chat-summary-light {

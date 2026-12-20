@@ -16,16 +16,11 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_ASSETS = process.platform === 'darwin'
-  ? '/Applications/DSH NEXT.app/Contents/Resources/moss-boot'
-  : process.platform === 'win32'
-    ? 'D:/Program Files/DSH NEXT/resources/moss-boot'
-    : '';
-const ASSETS = process.env.MOSS_ASSET_DIR || DEFAULT_ASSETS;
 const run = (file, args = []) =>
   execFileSync(process.execPath, [path.join(ROOT, '_build', file), ...args], { cwd: ROOT, stdio: 'inherit' });
 
 run('build-boot.mjs');
+const { assetDir: ASSETS } = await import('./desktop-paths.mjs');
 if (ASSETS && fs.existsSync(path.join(ASSETS, 'boot.js'))) run('patch-desktop.mjs', ['--assets-only']);
 
 const index = fs.readFileSync(path.join(ROOT, 'Releases/index.js'), 'utf8');

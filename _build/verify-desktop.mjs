@@ -7,11 +7,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ARCHIVE = process.env.DSH_ASAR || 'D:/Program Files/DSH NEXT/resources/app.asar';
-const ROOT = 'D:/Project/dsh-moss';
-const TMP = ROOT + '/_scratch/asar-backup/verify';
-const REL = 'lib/web-document-xDASl_if.js';
-fs.mkdirSync(TMP, { recursive: true });
+import os from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { archive as ARCHIVE } from './desktop-paths.mjs';
+
+if (!ARCHIVE) throw new Error('Set DSH_ASAR to the installed app.asar path.');
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'moss-verify-'));
+process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
 
 // Read the live module directly from the archive rather than a stale backup copy.
 const fd = fs.openSync(ARCHIVE, 'r');
@@ -24,22 +27,27 @@ try {
   fs.readSync(fd, headerBuf, 0, headerSize, 8);
   const header = JSON.parse(headerBuf.toString('utf8', 8, 8 + headerBuf.readUInt32LE(4)));
   const dataStart = 8 + headerSize;
-  let entry = header;
-  for (const part of REL.split('/')) entry = entry.files[part];
-  if (!entry) throw new Error('installed archive has no ' + REL);
-  live = Buffer.alloc(entry.size);
-  fs.readSync(fd, live, 0, entry.size, dataStart + Number(entry.offset));
+  for (const [name, entry] of Object.entries(header.files.lib.files)) {
+    if (!/^web-document-.*\.js$/.test(name) || entry.unpacked) continue;
+    const bytes = Buffer.alloc(entry.size);
+    fs.readSync(fd, bytes, 0, entry.size, dataStart + Number(entry.offset));
+    if (bytes.includes('await mossHead()')) {
+      live = bytes;
+      break;
+    }
+  }
 } finally { fs.closeSync(fd); }
-if (!live.toString('utf8').includes('await mossHead()')) {
-  throw new Error('installed module is stock (plugin disabled / not patched); enable the plugin first');
-}
+if (!live) throw new Error('No patched web-document module found. Enable the plugin first.');
 
-fs.writeFileSync(TMP + '/desktop-contract-2kCRj8Bl.js', "export const r = 'x-dsh-native-access';\n");
+const contract = live.toString('utf8').match(/import \{ (\w+) as NATIVE_ACCESS_HEADER \} from "\.\/(desktop-contract-[\w-]+\.js)"/);
+if (!contract) throw new Error('Unrecognized desktop-contract import');
+fs.writeFileSync(path.join(TMP, 'package.json'), '{"type":"module"}');
+fs.writeFileSync(path.join(TMP, contract[2]), `export const ${contract[1]} = 'x-dsh-native-access';`);
 fs.writeFileSync(TMP + '/web-document.js', live);
 fs.mkdirSync(TMP + '/root', { recursive: true });
 fs.writeFileSync(TMP + '/root/index.html', '<!doctype html>\n<html><head><meta charset="UTF-8" /><script type="module" crossorigin src="./assets/index-DhwETCdw.js"></script></head><body><div id="root"></div></body></html>\n');
 
-const { a: serveWebDocument } = await import('file:///' + TMP + '/web-document.js?t=' + Date.now());
+const { a: serveWebDocument } = await import(pathToFileURL(path.join(TMP, 'web-document.js')));
 const doc = await serveWebDocument(new Request('dsh-app://app/'), TMP + '/root', true, 'light');
 const html = await doc.text();
 const checks = {
@@ -72,6 +80,6 @@ const missing = await serveWebDocument(new Request('dsh-app://app/assets/nope.js
 checks.unknownAsset404 = missing.status === 404;
 
 console.log(JSON.stringify(checks, null, 2));
-const failures = Object.entries(checks).filter(([k, v]) => k.endsWith('Status') ? v !== 200 : typeof v === 'boolean' && !v);
+const failures = Object.entries(checks).filter(([k, v]) => k === 'status' || k.endsWith('Status') ? v !== 200 : typeof v === 'boolean' && !v);
 if (failures.length) { console.error('FAILED:', failures); process.exit(1); }
 console.log('ALL CHECKS PASSED');

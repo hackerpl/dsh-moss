@@ -1,0 +1,180 @@
+/* DSH settings and body portals. Keep the grid, independent scrolling,
+   native keyboard focus and the full-screen mobile panel in host hands. */
+.GXRgZq_mask, .FY41aW_mask {
+  --dsw-mask-blur: blur(5px);
+  --dsw-alias-bg-mask-1: #030406b8;
+}
+.GXRgZq_panel, .FY41aW_dialog {
+  --dsw-alias-label-tertiary: #a5a7ad;
+  --dsw-alias-settings-card-stroke: var(--moss-stroke);
+  --dsw-alias-settings-card-fill: #1a1b1f;
+  --dsh-scrollbar-thumb: #60636b;
+  --dsh-scrollbar-thumb-hover: #858994;
+  color: var(--moss-ink);
+  background: linear-gradient(130deg, #25262a, #111215 65%) !important;
+  box-shadow: 0 0 0 1px #696a6d, 0 0 0 4px #08090b, 0 26px 78px #000b !important;
+}
+/* Fit the artwork to the actual header grid row, including narrow windows.
+   Use the stock mask and leave headless modal content unframed. */
+.GXRgZq_panel::before {
+  content: "";
+  position: absolute;
+  grid-area: 1 / 1 / 2 / -1;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.GXRgZq_panel::before, .FY41aW_header, .vtidcW_header {
+  background: var(--moss-title-art) center / 100% 100% no-repeat;
+}
+.GXRgZq_navTitle, .FY41aW_title, .vtidcW_title, .oFFveq_title, ._6hrblq_title {
+  font-weight: 650 !important;
+  letter-spacing: .035em;
+  text-shadow: 0 1px 2px #000;
+}
+@media (min-width: 768px) {
+  .GXRgZq_panel, .FY41aW_dialog { border-radius: 13px !important; corner-shape: bevel; }
+  .GXRgZq_panel .GXRgZq_navTitle {
+    padding: 15px 8px 15px 54px;
+    background: repeating-linear-gradient(122deg, var(--moss-led) 0 5px, transparent 5px 8px)
+      21px center / 23px 15px no-repeat;
+  }
+  .GXRgZq_panel .GXRgZq_header { align-items: center; padding-block: 0; }
+}
+.GXRgZq_nav {
+  background:
+    repeating-linear-gradient(115deg, #77798059 0 2px, transparent 2px 7px)
+      center bottom 3px / 48% 4px no-repeat,
+    linear-gradient(90deg, #141518, #1d1e21 85%, #16171a);
+  box-shadow: inset 0 1px #55565a, inset 0 -1px #08090b;
+}
+.GXRgZq_options {
+  background: var(--moss-glass-art) center / 100% 100% no-repeat #0c0d10;
+}
+.GXRgZq_navList .GXRgZq_navCell {
+  border-radius: 6px;
+  corner-shape: bevel;
+  color: #c5c6cc;
+}
+.GXRgZq_navList .GXRgZq_navCell:hover { background: #ffffff0d; color: #fff; }
+.GXRgZq_navList .GXRgZq_active {
+  color: white;
+  font-weight: 600;
+  background: linear-gradient(100deg, #8e1c23, #45171d 85%, #32171b) !important;
+  box-shadow: inset 3px 0 var(--moss-led), inset 0 1px #ff777a88, inset 0 -1px #09090b;
+}
+.GXRgZq_active .GXRgZq_navIcon { color: #ffbbb8; }
+.GXRgZq_navCell:focus-visible { outline-offset: -2px !important; }
+
+/* Target complete cards only. Card labels, key visibility controls and
+   embedded provider status indicators retain their native foregrounds. */
+.GXRgZq_options :is(.oFFveq_card, .uLgMYq_card, .uLgMYq_balanceCard, .Gv0uya_panel,
+    ._6hrblq_rowCard, ._6hrblq_setupCard, ._6hrblq_addCard) {
+  border-radius: 10px;
+  corner-shape: bevel;
+  background: var(--moss-plate);
+  box-shadow: var(--moss-rim);
+}
+.GXRgZq_options ._6hrblq_rowCardOpen {
+  border-color: #a7494e;
+  box-shadow: inset 2px 0 var(--moss-led), var(--moss-rim);
+}
+.oFFveq_groupTitle, .Gv0uya_sectionTitle {
+  background: linear-gradient(var(--moss-led), var(--moss-led)) left center / 3px 12px no-repeat;
+  padding-inline-start: 10px;
+  letter-spacing: .035em;
+}
+.uLgMYq_amount, .yhZ7hG_value, ._6hrblq_candidateId { font-family: var(--moss-mono); }
+.GXRgZq_close, .FY41aW_close, .vtidcW_close, ._6hrblq_secondaryButton, ._6hrblq_addButton, .uLgMYq_linkButton {
+  background: var(--moss-key) !important;
+  box-shadow: var(--moss-key-shadow);
+  color: var(--moss-ink) !important;
+  border-radius: 6px !important;
+  corner-shape: bevel;
+}
+._6hrblq_primaryButton, .qyopfG_save {
+  background: var(--moss-primary) !important;
+  box-shadow: var(--moss-primary-shadow);
+  color: #fff !important;
+}
+:is(.GXRgZq_close, .FY41aW_close, .vtidcW_close, ._6hrblq_secondaryButton, ._6hrblq_addButton,
+    .uLgMYq_linkButton, ._6hrblq_primaryButton, .qyopfG_save, .PUuWPa_switch):enabled:hover,
+.uLgMYq_linkButton[href]:hover { filter: brightness(1.22); }
+
+.GXRgZq_options :is(.yhZ7hG_stepper, ._7YCA_a_selector, .iQqqWq_selector, .-SFXgq_selector,
+    .U1Y2CG_selector, .vMFyza_selector, .Gv0uya_selector, .R9pBea_themeCube) {
+  background: var(--moss-well) !important;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--moss-stroke), inset 0 2px 5px #0008, 0 1px #ffffff14;
+  &:is(:hover:not(:disabled), :focus-within, [aria-expanded="true"]) {
+    box-shadow: inset 0 0 0 1px #dc5c60, 0 0 8px #ff34341f;
+  }
+}
+.GXRgZq_options .R9pBea_themeCube.R9pBea_selected {
+  border-color: #fc545b;
+  color: white;
+  background:
+    linear-gradient(90deg, #ff373f, #ffe5de, #ff373f) center bottom 3px / 30px 2px no-repeat,
+    linear-gradient(#74262c, #351619) !important;
+  box-shadow: inset 0 1px #ffb1aa47, 0 0 12px #e52c341f;
+}
+/* Keep native select chevrons and the validation border. */
+.Vi1maW_input, ._6hrblq_input {
+  background-color: #101114 !important;
+  box-shadow: inset 0 2px 5px #0008;
+  caret-color: var(--moss-led);
+}
+.PUuWPa_switch {
+  background: #313238 !important;
+  box-shadow: inset 0 1px 4px #050506, 0 1px #77787d;
+}
+.PUuWPa_switch[aria-checked="true"] {
+  background: linear-gradient(#fa424b, #b71522) !important;
+  box-shadow: inset 0 1px 3px #581017, 0 0 10px #ff273249;
+}
+.PUuWPa_switch .PUuWPa_thumb {
+  background: linear-gradient(#fff, #bdc1c9 68%, #80848d) !important;
+  box-shadow: 0 1px 3px #000c;
+}
+
+/* Keep the marketplace footer reachable when source fields expand. */
+.FY41aW_dialog.uacJ3W_dialog {
+  max-height: 100%;
+  & > .FY41aW_content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  & > .FY41aW_footer { flex-shrink: 0; }
+}
+
+/* Only the material accepts a filter. A filtered menu would also become
+   the containing block for DSH's fixed, anchor-positioned submenus. */
+.mUrTHW_surface, .mUrTHW_backing {
+  --dsw-alias-menu-icon: #c2c4cb;
+  --dsw-alias-label-caption: #a5a7ad;
+  --dsw-alias-menu-group-header-fill: #212226;
+  corner-shape: bevel;
+  border-radius: 8px !important;
+}
+.mUrTHW_surface > .mUrTHW_material {
+  corner-shape: inherit;
+  background:
+    linear-gradient(var(--moss-led), var(--moss-led)) 16px top / 28px 2px no-repeat,
+    linear-gradient(153deg, #28292dfc, #131417fa);
+  box-shadow: inset 0 1px #84858a, inset 0 0 0 1px #4c4e54;
+}
+.mUrTHW_surface :is(.vcKAfa_selected, .vcKAfa_selectedFill, [role="option"][aria-selected="true"]) {
+  box-shadow: inset 2px 0 var(--moss-led);
+  background: #ff464c17;
+}
+.vcKAfa_check { color: #ff777b !important; }
+.mUrTHW_surface :is(.vcKAfa_item, [role="menuitem"], [role="menuitemradio"], [role="option"]):is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], .vcKAfa_danger) {
+  background: linear-gradient(90deg, #ff424535, #ff424511) !important;
+  box-shadow: inset 2px 0 var(--moss-led);
+}
+.NrY8jq_card, .D7vhla_toast, .aBgRXW_bubble {
+  background: var(--moss-plate) !important;
+  box-shadow: var(--moss-rim), 0 8px 24px #0008 !important;
+  color: var(--moss-ink) !important;
+}

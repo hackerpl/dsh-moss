@@ -33,6 +33,7 @@
   let total = 0, stage = 'plugins', detail = '', arcProgress = 0;
   let timer = null, lastKey = '', failureHint = '';
   let rootObserver = null, bodyObserver = null, bootRoot = null;
+  let spinnerEl = null, inspectHandle = null, inspectNeedsText = true;
   let capturedLoader = null;
   const disposers = [], active = new Set();
 
@@ -51,13 +52,20 @@
      its inline style: --dsh-boot-arc. Scan candidate nodes for that property
      instead of relying on a hash-suffixed class or a stock attribute. */
   function bootArc(root) {
+    if (spinnerEl && spinnerEl.isConnected) {
+      try {
+        const deg = parseFloat(spinnerEl.style.getPropertyValue('--dsh-boot-arc'));
+        if (isFinite(deg)) return deg;
+      } catch (_) {}
+      spinnerEl = null;
+    }
     let nodes = [];
     try { nodes = root.querySelectorAll('[style*="--dsh-boot-arc"], [class*="spinner"], [data-dsh-boot-spinner]'); }
     catch (_) { return NaN; }
     for (let i = 0; i < nodes.length; i++) {
       try {
         const deg = parseFloat(nodes[i].style.getPropertyValue('--dsh-boot-arc'));
-        if (isFinite(deg)) return deg;
+        if (isFinite(deg)) { spinnerEl = nodes[i]; return deg; }
       } catch (_) {}
     }
     return NaN;
@@ -165,7 +173,7 @@
     if (st === 'failed') {
       // Fibers may recover; the authoritative error is page.fail()'s card.
       failureHint = String(name);
-      try { setTimeout(inspectBoot, 0); } catch (_) {}
+      scheduleInspect(true);
     }
     noteEvent(name, st);
   }
@@ -235,8 +243,11 @@
     if (stopped || readyDone || failed) return;
     const root = findRoot();
     if (!root) { if (sawRoot) finishReady(); return; }
-    const msg = failureMessage(root);
-    if (msg !== null) { onFailure(msg); return; }
+    if (inspectNeedsText) {
+      inspectNeedsText = false;
+      const msg = failureMessage(root);
+      if (msg !== null) { onFailure(msg); return; }
+    }
     try {
       const deg = bootArc(root);
       if (isFinite(deg)) {
@@ -246,11 +257,28 @@
     } catch (_) {}
     if (appMounted() && progressNow() >= 1) finishReady();
   }
+  function scheduleInspect(checkText) {
+    if (stopped || readyDone || failed) return;
+    if (checkText) inspectNeedsText = true;
+    if (inspectHandle !== null) return;
+    const run = () => {
+      inspectHandle = null;
+      if (stopped || readyDone || failed) return;
+      try { inspectBoot(); } catch (_) {}
+    };
+    inspectHandle = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 16);
+  }
   function attachRoot(root) {
-    bootRoot = root; sawRoot = true;
+    bootRoot = root; sawRoot = true; spinnerEl = null; inspectNeedsText = true;
     try {
       if (rootObserver) rootObserver.disconnect();
-      rootObserver = new MutationObserver(() => { try { inspectBoot(); } catch (_) {} });
+      rootObserver = new MutationObserver((mutations) => {
+        let needsText = false;
+        for (let i = 0; i < mutations.length; i++) {
+          if (mutations[i].type === 'childList') { needsText = true; break; }
+        }
+        scheduleInspect(needsText);
+      });
       rootObserver.observe(root, { subtree: true, attributes: true,
                                    attributeFilter: ['style'], childList: true });
     } catch (_) { rootObserver = null; }
@@ -263,9 +291,16 @@
       // Body observer also catches a late boot root, root removal and app mount.
       bodyObserver = new MutationObserver(() => {
         try {
-          if (!findRoot()) { if (sawRoot) finishReady(); return; }
-          if (!rootObserver) attachRoot(findRoot());
-          inspectBoot();
+          // DSH can replace the entire loading card with a failure card.
+          // Rebind and inspect the replacement before declaring success.
+          if (!bootRoot || !bootRoot.isConnected) {
+            const found = findRoot();
+            if (!found) { if (sawRoot) finishReady(); return; }
+            attachRoot(found);
+            inspectBoot();
+            return;
+          }
+          scheduleInspect(true);
         } catch (_) {}
       });
       bodyObserver.observe(document.body, { childList: true, subtree: true });
@@ -374,6 +409,13 @@
   function stop() {
     if (stopped) return;
     stopped = true; clearTimer();
+    spinnerEl = bootRoot = capturedLoader = null;
+    active.clear();
+    if (inspectHandle !== null) {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(inspectHandle);
+      else clearTimeout(inspectHandle);
+      inspectHandle = null;
+    }
     const obs = [rootObserver, bodyObserver];
     rootObserver = bodyObserver = null;
     for (let i = 0; i < obs.length; i++) { try { if (obs[i]) obs[i].disconnect(); } catch (_) {} }

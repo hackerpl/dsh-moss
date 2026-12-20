@@ -140,6 +140,9 @@
   function create(stage) {
     const root = stage.parentElement;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // Match the boot eye and home ambience: animate even when Windows animation
+    // effects are off unless __MOSS_RESPECT_REDUCED_MOTION__ opts back in.
+    const reduced = () => G.__MOSS_RESPECT_REDUCED_MOTION__ === true && motion.matches;
     const events = new AbortController();
     const options = { signal: events.signal };
     const canvas = document.createElement('canvas');
@@ -224,7 +227,7 @@
       try {
         const split = parseFloat(stage.style.getPropertyValue('--moss-split'));
         const height = stage.clientHeight;
-        if (!T || !stage.isConnected || document.hidden || motion.matches || !(split > 0)
+        if (!T || !stage.isConnected || document.hidden || reduced() || !(split > 0)
             || height <= 0 || G.__MOSS_AMBIENCE__?.isEnabled?.() === false) {
           if (raf) pause();
           return;

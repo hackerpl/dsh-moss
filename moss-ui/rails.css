@@ -1,0 +1,157 @@
+/* Keep DSH's rail widths, row indents, animation and window drag regions.
+   The ruler sits inside the column, away from the resize handle. */
+.cZt04W_sidebarCol {
+  background:
+    repeating-linear-gradient(#88898d66 0 1px, transparent 1px 8px) right 3px center / 3px 70% no-repeat,
+    linear-gradient(90deg, #303135, #121316 8px, transparent 8px calc(100% - 8px), #303135 calc(100% - 8px), #141518),
+    linear-gradient(#313236, #17181b 110px, #121315 70%, #212226) !important;
+  box-shadow: inset -1px 0 #57585b, inset -2px 0 #070708, inset 0 1px #ffffff30 !important;
+}
+.OpoS0a_root {
+  background: transparent !important;
+  color: var(--moss-ink) !important;
+}
+.OpoS0a_brand, .OpoS0a_brandMark { color: #fff !important; }
+.OpoS0a_brandIdentity svg:has(#dsh-wordmark-badge-clip) {
+  --dsw-alias-label-primary-inverted: #fff;
+  & > rect { fill: #cd1b26; }
+}
+.OpoS0a_buildVersion { color: #f6f6f7 !important; background: #9e2029 !important; }
+.OpoS0a_root:not(.OpoS0a_collapsed) .OpoS0a_logoRow {
+  background: linear-gradient(90deg, #e3e4e51f, transparent 80%) left bottom 4px / 100% 1px no-repeat;
+}
+.OpoS0a_newSession {
+  background:
+    linear-gradient(90deg, transparent, var(--moss-led), #ffb4b6, var(--moss-led), transparent) center bottom / 56% 2px no-repeat,
+    var(--moss-key) !important;
+  border-color: #0a0b0c !important;
+  color: white !important;
+  box-shadow: var(--moss-key-shadow) !important;
+  font-weight: 600;
+  & svg { color: #ff5159; filter: drop-shadow(0 0 4px #ff253855); }
+  &:hover { filter: brightness(1.22); border-color: #bf454b !important; }
+  &:active { box-shadow: inset 0 2px 6px #050506 !important; }
+}
+.OpoS0a_newSession, .OpoS0a_panelEntry, .OpoS0a_panelRow,
+._7YfWRW_projectRow, ._7YfWRW_sessionRow, ._7YfWRW_searchResultRow,
+.SQb4pa_row, .SQb4pa_action {
+  border-radius: 6px !important;
+  corner-shape: bevel;
+}
+.OpoS0a_root:not(.OpoS0a_collapsed) .OpoS0a_scrollRegion {
+  background:
+    linear-gradient(135deg, #ffffff05 0 18%, transparent 18%),
+    radial-gradient(ellipse at 0 12%, #92343914, transparent 50%), #101113;
+  border-radius: 9px;
+  corner-shape: bevel;
+  box-shadow: inset 0 0 0 1px #070708, inset 0 3px 10px #0008, 0 1px #494a4d;
+}
+.OpoS0a_scrollFade {
+  opacity: 1 !important;
+  background: linear-gradient(transparent, #101113 95%) !important;
+}
+.OpoS0a_footArea {
+  color: #d8d9df;
+  background: linear-gradient(90deg, transparent, #75777b, transparent) center top / 94% 1px no-repeat;
+}
+.OpoS0a_panelRow, ._7YfWRW_projectRow { color: #edeef1 !important; }
+._7YfWRW_sessionRow, ._7YfWRW_searchResultRow { color: #d5d7dc !important; }
+.OpoS0a_panelGlyph, ._7YfWRW_folder, ._1AEN-a_iconButton, ._1AEN-a_searchButton { color: #bec0c7 !important; }
+.OpoS0a_panelTrailing, ._7YfWRW_time, ._7YfWRW_searchResultWorkspace,
+._1AEN-a_emptyState, ._1AEN-a_empty { color: #9da0a9 !important; }
+._7YfWRW_time { font-variant-numeric: tabular-nums; }
+._7YfWRW_folderActive { color: #ff666e !important; }
+._1AEN-a_root:not(._1AEN-a_rail) ._1AEN-a_sectionHeader {
+  background: linear-gradient(90deg, #303135, #1c1d20);
+  box-shadow: inset 0 1px #494a4d, inset 0 -1px #060607;
+  border-radius: 3px;
+}
+._1AEN-a_sectionLabel { color: #e8e8ea !important; font-weight: 600; }
+._1AEN-a_sectionLabel::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 13px;
+  height: 10px;
+  margin: 0 8px 2px 2px;
+  transform: skewX(-31deg);
+  background: repeating-linear-gradient(90deg, var(--moss-led) 0 3px, transparent 3px 5px);
+}
+@media (hover: hover) {
+  :is(._7YfWRW_projectRow, ._7YfWRW_sessionRow, ._7YfWRW_searchResultRow, .OpoS0a_panelEntry):hover {
+    background-color: #ffffff12 !important;
+    color: white !important;
+  }
+  :is(.OpoS0a_panelUnpin, .OpoS0a_iconButton, .OpoS0a_footArea button, ._1AEN-a_iconButton, ._1AEN-a_searchButton):hover {
+    background-color: #ffffff14 !important;
+    color: white !important;
+  }
+}
+
+/* Keep the transparent paint inset on rows and leave the drop markers free. */
+.OpoS0a_panelRow[aria-current="page"], .OpoS0a_panelRow[aria-expanded="true"],
+:is(._7YfWRW_sessionRow, ._7YfWRW_searchResultRow):is([aria-selected="true"], ._7YfWRW_selected),
+.SQb4pa_row.SQb4pa_current {
+  background: linear-gradient(90deg, #721b23, #391a20 65%, #241619) padding-box !important;
+  color: white !important;
+  box-shadow: inset 3px 0 var(--moss-led), inset 0 1px #ff93954a, inset 0 -1px #0008 !important;
+  & :is(.OpoS0a_panelGlyph, ._7YfWRW_time, ._7YfWRW_searchResultWorkspace) { color: #ffd1d3 !important; }
+}
+._1AEN-a_searchExpanded, ._7YfWRW_renameInput, ._1AEN-a_renameInput,
+.TFMFjq_searchField, .zEM32q_address:not(.zEM32q_addressUnknown) {
+  background: var(--moss-well) !important;
+  border-color: var(--moss-stroke) !important;
+  border-radius: 5px !important;
+  caret-color: var(--moss-led);
+  &:focus-within { border-color: #ff555c !important; box-shadow: inset 0 0 6px #ff25301a !important; }
+}
+
+/* Only paint the docking kit's chrome. Its draggable chips, split controls,
+   floating windows, flash cues and content viewports keep native geometry. */
+[data-sidebar-right-panel] {
+  --dsw-specific-sidebar-right-flash: #ff5e66;
+  & .mlNM7W_tabHost { border-color: var(--moss-stroke) !important; }
+  & :is(.mlNM7W_tabStrip, .mlNM7W_floatHeader) {
+    background: var(--moss-title-art) center / 100% 100% no-repeat #101113 !important;
+  }
+  & .mlNM7W_tab { color: #d5d6dc !important; border-radius: 4px; }
+  & .mlNM7W_tabActive:not(.mlNM7W_tabQuiet) {
+    background:
+      linear-gradient(90deg, transparent, #ff2633, #ffd6d8, #ff2633, transparent) bottom / 100% 2px no-repeat,
+      var(--moss-active-art) left center / 116% 100% no-repeat !important;
+    color: white !important;
+    text-shadow: 0 1px 3px #490409;
+    & .mlNM7W_tabClose { color: white; }
+  }
+  & .mlNM7W_slot:not(.mlNM7W_slotCaret)::before { transform: skewX(-26deg); }
+  & :is(.mlNM7W_addTab, .mlNM7W_iconButton, .XNZFEq_iconButton):enabled:hover {
+    background: var(--moss-key) !important;
+    box-shadow: inset 0 0 0 1px #72747a;
+    color: white;
+  }
+}
+.JyC6PG_guide, .ju2W6G_empty {
+  background: var(--moss-glass-art) center / 100% 100% no-repeat #202023;
+}
+.JyC6PG_hero { color: #b1b3ba !important; }
+.JyC6PG_entry, .KSp8Sq_entry {
+  background: var(--moss-plate) !important;
+  border-radius: 9px !important;
+  corner-shape: bevel;
+  border-color: var(--moss-stroke) !important;
+  box-shadow: var(--moss-rim) !important;
+  &:is(:hover, :focus-within, [aria-expanded="true"]) {
+    border-color: #ff6167 !important;
+    & :is(.JyC6PG_entryIcon, .KSp8Sq_icon) { color: #ff656c; }
+  }
+}
+.JyC6PG_entryDescription, .KSp8Sq_description { color: #adb0b9 !important; }
+.TFMFjq_header, .zEM32q_toolbar, .ju2W6G_status {
+  background: var(--moss-plate) !important;
+  box-shadow: inset 0 1px #ffffff14, inset 0 -1px #08080a;
+}
+.TFMFjq_navigator { background: linear-gradient(140deg, #18191c, #0e0f11 54%) !important; }
+.SQb4pa_level .SQb4pa_level {
+  background: linear-gradient(#414247, #26272b) 17px 0 / 1px 100% no-repeat;
+}
+.ju2W6G_screen { box-shadow: inset 0 2px 5px #0009; }

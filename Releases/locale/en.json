@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "dsh-moss",
-    "description": "Red MOSS Theme: wake DSH like MOSS 550W — a mechanical-eye boot sequence, steel-blue/vermilion UI, and a subtle WebGL/Three.js optical chat backdrop (capped at 30 fps) that automatically falls back to static artwork when reduced motion is preferred, the window is hidden, or WebGL is unavailable. Inspired by The Wandering Earth; unofficial fan work.",
+    "description": "An unofficial MOSS theme inspired by The Wandering Earth. Six tabs share a graphite and vermilion palette. The new session page shows host CPU, GPU, memory and network activity. Effects and polling pause when the page is hidden. On desktop, enabling the theme attempts to patch app.asar for a mechanical-eye startup screen after restart.",
     "detail": "docs/DETAIL.md"
   }
 }

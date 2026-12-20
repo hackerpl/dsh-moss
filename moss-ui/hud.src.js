@@ -13,20 +13,74 @@
   var created = false;
   var disposed = false;
   var statusEl = null;
+  var stageHudEl = null;
+  var heroArtEl = null;
+  var lastHome = null;
+  var lastClockText = '';
+  var lastCpuText = '';
+  var lastGpuText = '';
+  var lastMemText = '';
+  var lastNetText = '';
+  var lastHeadlineEl = null;
+  var lastHeadlineText = '';
   var clockEl = null;
   var waveEl = null;
   var sysEl = null;
+  var cpuEl = null;
+  var gpuEl = null;
+  var memEl = null;
+  var netEl = null;
   var observer = null;
+  var statusObserver = null;
+  var visibleItems = new Set();
+  var frameEl = null;
   var pollTimer = null;
   var scanTimer = null;
   var clockTimer = null;
   var waveTimer = null;
+  var waveActive = false;
+  var telemetryTimer = null;
+  var telemetryAbort = null;
+  var telemetryBusy = false;
+  var telemetryActive = false;
+  var waveLoad = 1;
   var wavePhase = 0;
   var reducedMotion = false;
   var chat = null;
   var originalDarkTheme = null;
   var originalDarkThemeRead = false;
-  var rewrittenHeadlines = [];
+
+  var WAVE_COUNT = 81;
+  var WAVE_X = new Array(WAVE_COUNT);
+  var WAVE_BASE_SIN = new Float64Array(WAVE_COUNT);
+  var WAVE_BASE_COS = new Float64Array(WAVE_COUNT);
+  var WAVE_WOB_SIN = new Float64Array(WAVE_COUNT);
+  var WAVE_WOB_COS = new Float64Array(WAVE_COUNT);
+  var WAVE_STATIC_SPIKE = new Float64Array(WAVE_COUNT);
+  var WAVE_PTS = new Array(WAVE_COUNT);
+  (function initWaveTables() {
+    for (var i = 0; i < WAVE_COUNT; i++) {
+      var x = i * 1.5;
+      WAVE_X[i] = (i === 0 ? 'M' : 'L') + x + ' ';
+      var ba = x * 0.13;
+      var wa = x * 0.72;
+      WAVE_BASE_SIN[i] = Math.sin(ba);
+      WAVE_BASE_COS[i] = Math.cos(ba);
+      WAVE_WOB_SIN[i] = Math.sin(wa);
+      WAVE_WOB_COS[i] = Math.cos(wa);
+      var d48 = (x - 48.5) / 4.4;
+      var d17 = (x - 17) / 2.4;
+      var d82 = (x - 82) / 3.2;
+      var d96 = (x - 96) / 4.2;
+      var d108 = (x - 108) / 4.5;
+      WAVE_STATIC_SPIKE[i] =
+        Math.exp(-(d48 * d48)) * 6.8 +
+        Math.exp(-(d17 * d17)) * 1.7 +
+        Math.exp(-(d82 * d82)) * 2.5 +
+        Math.exp(-(d96 * d96)) * 2.1 +
+        Math.exp(-(d108 * d108)) * 1.1;
+    }
+  })();
 
   var STATE_LABELS = {
     idle: 'SYSTEM NOMINAL',
@@ -208,12 +262,18 @@
   }
 
   function mountStageHud(home) {
-    var el = qs('.moss-stage-hud');
-    if (!el) {
-      el = buildStageHud();
-      DOC.body.appendChild(el);
+    if (!stageHudEl || !stageHudEl.isConnected) {
+      stageHudEl = qs('.moss-stage-hud');
+      if (!stageHudEl) {
+        stageHudEl = buildStageHud();
+        DOC.body.appendChild(stageHudEl);
+      }
     }
-    if (el.getAttribute('data-moss-home') !== home) el.setAttribute('data-moss-home', home);
+    if (lastHome !== home) {
+      lastHome = home;
+      if (stageHudEl.getAttribute('data-moss-home') !== home) stageHudEl.setAttribute('data-moss-home', home);
+      if (statusEl && statusEl.getAttribute('data-moss-home') !== home) statusEl.setAttribute('data-moss-home', home);
+    }
   }
 
   function buildStatusbar() {
@@ -228,11 +288,13 @@
         '<span class="moss-status-item moss-sys">SYSTEM NOMINAL</span>' +
         '<span class="moss-sep moss-metrics-sep"></span>' +
         '<span class="moss-status-item moss-metrics">' +
-          '<span>GPU <b data-moss-gpu>012%</b></span>' +
+          '<span>CPU <b data-moss-cpu>--%</b></span>' +
           '<span class="moss-sep"></span>' +
-          '<span>MEM <b data-moss-mem>046%</b></span>' +
+          '<span>GPU <b data-moss-gpu>--%</b></span>' +
           '<span class="moss-sep"></span>' +
-          '<span>NET <b data-moss-net>038Mb/s</b></span>' +
+          '<span>MEM <b data-moss-mem>--%</b></span>' +
+          '<span class="moss-sep"></span>' +
+          '<span>NET <b data-moss-net>--Mb/s</b></span>' +
         '</span>' +
         '<span class="moss-sep moss-metrics-sep"></span>' +
         '<svg class="moss-wave" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"><path d=""/></svg>' +
@@ -245,28 +307,167 @@
   function tickClock() {
     if (!clockEl) return;
     var d = new Date();
-    clockEl.textContent = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+    var text = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+    if (text !== lastClockText) {
+      lastClockText = text;
+      clockEl.textContent = text;
+    }
+  }
+
+  function fmtPct(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return '--%';
+    var n = Math.max(0, Math.min(100, Math.round(v)));
+    return (n < 10 ? '00' : n < 100 ? '0' : '') + n + '%';
+  }
+
+  function fmtNet(v) {
+    if (typeof v !== 'number' || !isFinite(v) || v < 0) return '--Mb/s';
+    if (v >= 1000) return (v / 1000).toFixed(1) + 'Gb/s';
+    if (v >= 10) {
+      var n = Math.round(v);
+      return (n < 100 ? '0' : '') + n + 'Mb/s';
+    }
+    return v.toFixed(1) + 'Mb/s';
+  }
+
+  function applyTelemetry(data) {
+    if (!data || typeof data !== 'object') return;
+    var cpu = fmtPct(data.cpu);
+    var gpu = fmtPct(data.gpu);
+    var mem = fmtPct(data.mem);
+    var net = fmtNet(data.netMbps);
+    if (cpuEl && cpu !== lastCpuText) { lastCpuText = cpu; cpuEl.textContent = cpu; }
+    if (gpuEl && gpu !== lastGpuText) { lastGpuText = gpu; gpuEl.textContent = gpu; }
+    if (memEl && mem !== lastMemText) { lastMemText = mem; memEl.textContent = mem; }
+    if (netEl && net !== lastNetText) { lastNetText = net; netEl.textContent = net; }
+    if (typeof data.cpu === 'number' && isFinite(data.cpu)) {
+      waveLoad = 0.72 + Math.max(0, Math.min(1, data.cpu / 100)) * 0.6;
+    }
+  }
+
+  function pollTelemetry() {
+    if (disposed || !telemetryActive || telemetryBusy || DOC.hidden || typeof fetch !== 'function') return;
+    telemetryBusy = true;
+    var ac = typeof AbortController === 'function' ? new AbortController() : null;
+    telemetryAbort = ac;
+    fetch('api/moss.telemetry', {
+      cache: 'no-store',
+      signal: ac ? ac.signal : undefined
+    }).then(function (res) {
+      if (!res || !res.ok) return null;
+      return res.json();
+    }).then(function (data) {
+      if (!disposed && telemetryActive && telemetryAbort === ac && data) applyTelemetry(data);
+    }).catch(function () {}).finally(function () {
+      if (telemetryAbort !== ac) return;
+      telemetryAbort = null;
+      telemetryBusy = false;
+    });
+  }
+
+  function setTelemetryActive(active) {
+    telemetryActive = !!active;
+    if (telemetryActive && !DOC.hidden) {
+      if (!telemetryTimer) {
+        pollTelemetry();
+        telemetryTimer = setInterval(pollTelemetry, 2000);
+      }
+    } else {
+      if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = null; }
+      if (telemetryAbort) { try { telemetryAbort.abort(); } catch (_) {} telemetryAbort = null; }
+      telemetryBusy = false;
+    }
+  }
+
+  function syncStatus() {
+    var home = !disposed && !DOC.hidden && lastHome === '1';
+    var shown = function (el) { return home && el && (!statusObserver || visibleItems.has(el)); };
+    setWaveActive(shown(waveEl?.ownerSVGElement));
+    setTelemetryActive(shown(cpuEl));
+    if (shown(clockEl) && !clockTimer) {
+      tickClock();
+      clockTimer = setInterval(tickClock, 1000);
+    } else if (!shown(clockEl) && clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    }
+  }
+
+  function observeStatus() {
+    if (typeof IntersectionObserver !== 'function') return;
+    statusObserver = new IntersectionObserver(function (entries) {
+      if (disposed) return;
+      for (var entry of entries) {
+        if (entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0) {
+          visibleItems.add(entry.target);
+        } else {
+          visibleItems.delete(entry.target);
+        }
+      }
+      syncStatus();
+    });
+    for (var el of [waveEl?.ownerSVGElement, cpuEl, clockEl]) {
+      if (el) statusObserver.observe(el);
+    }
+  }
+
+  function startBackgroundTimers() {
+    if (disposed || DOC.hidden) return;
+    if (!pollTimer) {
+      pollTimer = setInterval(function () {
+        if (!DOC.hidden) { try { reconcile(); } catch (_) {} }
+      }, 900);
+    }
+  }
+
+  function stopBackgroundTimers() {
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+  }
+
+  function onVisibilityChange() {
+    if (disposed) return;
+    if (DOC.hidden) {
+      stopBackgroundTimers();
+      syncStatus();
+    } else {
+      startBackgroundTimers();
+      try { reconcile(); } catch (_) {}
+    }
   }
 
   function drawWave() {
     if (!waveEl) return;
-    var pts = [];
-    var x, y, base, spike, wobble;
-    for (x = 0; x <= 120; x += 1.5) {
-      base = 18 + Math.sin(x * 0.13 + wavePhase * 0.4) * 0.32;
-      spike = Math.exp(-Math.pow((x - 39 - Math.sin(wavePhase * 0.3) * 1.4) / 3.6, 2)) * (11.7 + Math.sin(wavePhase * 1.2) * 0.7)
-            + Math.exp(-Math.pow((x - 48.5) / 4.4, 2)) * 6.8
-            + Math.exp(-Math.pow((x - 24) / 3.2, 2)) * (4.1 + Math.cos(wavePhase * 1.5) * 0.55)
-            + Math.exp(-Math.pow((x - 17) / 2.4, 2)) * 1.7
-            + Math.exp(-Math.pow((x - 72) / 3.7, 2)) * (6.1 + Math.sin(wavePhase * 1.1 + 1) * 0.6)
-            + Math.exp(-Math.pow((x - 82) / 3.2, 2)) * 2.5
-            + Math.exp(-Math.pow((x - 96) / 4.2, 2)) * 2.1
-            + Math.exp(-Math.pow((x - 108) / 4.5, 2)) * 1.1;
-      wobble = Math.sin(x * 0.72 + wavePhase * 1.5) * 0.22;
-      y = Math.max(1.8, Math.min(21.5, base - spike + wobble));
-      pts.push((x === 0 ? 'M' : 'L') + x + ' ' + y.toFixed(2));
+    var p04 = wavePhase * 0.4;
+    var p15 = wavePhase * 1.5;
+    var cosB = Math.cos(p04), sinB = Math.sin(p04);
+    var cosW = Math.cos(p15), sinW = Math.sin(p15);
+    var c39 = 39 + Math.sin(wavePhase * 0.3) * 1.4;
+    var a39 = 11.7 + Math.sin(wavePhase * 1.2) * 0.7;
+    var a24 = 4.1 + cosW * 0.55;
+    var a72 = 6.1 + Math.sin(wavePhase * 1.1 + 1) * 0.6;
+    var load = waveLoad;
+    var inv36 = 1 / 3.6;
+    var inv32 = 1 / 3.2;
+    var inv37 = 1 / 3.7;
+    for (var i = 0; i < WAVE_COUNT; i++) {
+      var x = i * 1.5;
+      var base = 18 + (WAVE_BASE_SIN[i] * cosB + WAVE_BASE_COS[i] * sinB) * 0.32;
+      var d39 = (x - c39) * inv36;
+      var d24 = (x - 24) * inv32;
+      var d72 = (x - 72) * inv37;
+      var spike = (Math.exp(-(d39 * d39)) * a39
+                 + Math.exp(-(d24 * d24)) * a24
+                 + Math.exp(-(d72 * d72)) * a72
+                 + WAVE_STATIC_SPIKE[i]) * load;
+      var wobble = (WAVE_WOB_SIN[i] * cosW + WAVE_WOB_COS[i] * sinW) * 0.22;
+      var y = base - spike + wobble;
+      if (y < 1.8) y = 1.8;
+      else if (y > 21.5) y = 21.5;
+      WAVE_PTS[i] = WAVE_X[i] + y.toFixed(2);
     }
-    waveEl.setAttribute('d', pts.join(' '));
+    waveEl.setAttribute('d', WAVE_PTS.join(' '));
   }
 
   function setState(state) {
@@ -275,41 +476,57 @@
     sysEl.textContent = STATE_LABELS[key] || STATE_LABELS.idle;
   }
 
-  function findChatRoot() {
+  function findConversationShell() {
     const root = qs('.sGmPkG_root:is([data-phase="active"],[data-phase="settling"])');
     const body = root && qs('.sGmPkG_body:not(.sGmPkG_embeddedBody)', root);
     if (!body) return null;
-    // DSH reuses this same shell for traces, context inspectors and other
-    // full-width views. Only take space for optics in the transcript.
+    // DSH reuses this same shell for trajectory, context, fleet, memory, stats
+    // and other full-width views. Keep the camera-eye split on Chat only, and
+    // tag the other views so the MOSS header, tab rail and composer stay matched.
     const tabs = qs('.sGmPkG_viewTabs', root);
-    // The chat tab is pinned first. During loading it is available before
-    // the virtualized list, so opening a conversation need not shift twice.
-    if (tabs && !qs('.sGmPkG_tabActive:first-child', tabs)) return null;
-    if (!tabs && qs('.sGmPkG_viewArea', body) &&
-        !qs('.rUrhLW_frame, [data-slot="conversation.chat.flow"]', body)) return null;
-    return root;
+    if (tabs) {
+      return { root, mode: qs('.sGmPkG_tabActive:first-child', tabs) ? 'chat' : 'view' };
+    }
+    if (qs('.sGmPkG_viewArea', body) &&
+        !qs('.rUrhLW_frame, [data-slot="conversation.chat.flow"]', body)) {
+      return { root, mode: 'view' };
+    }
+    return { root, mode: 'chat' };
   }
 
   function detachChat() {
     if (!chat) return;
     const { root, stage, observer, optics, raf } = chat;
     chat = null;
-    observer.disconnect();
+    if (observer) observer.disconnect();
     if (raf) cancelAnimationFrame(raf);
     try { optics?.dispose(); } catch (_) {}
-    stage.remove();
+    if (stage) stage.remove();
     root.removeAttribute('data-moss-chat');
+    root.removeAttribute('data-moss-view');
     root.removeAttribute('data-moss-chat-motion');
     root.style.removeProperty('--moss-split');
   }
 
-  function setChat(root) {
-    if (chat && chat.root === root && chat.stage.isConnected) {
+  function setChat(target) {
+    if (!target) {
+      detachChat();
+      return;
+    }
+    const { root, mode } = target;
+    if (mode === 'view') {
+      if (chat && chat.mode === 'view' && chat.root === root) return;
+      detachChat();
+      root.setAttribute('data-moss-view', '1');
+      root.style.setProperty('--moss-split', '0px');
+      chat = { root, mode: 'view' };
+      return;
+    }
+    if (chat && chat.mode === 'chat' && chat.root === root && chat.stage && chat.stage.isConnected) {
       if (chat.enabled !== G.__MOSS_AMBIENCE__?.isEnabled?.()) chat.resize();
       return;
     }
     detachChat();
-    if (!root) return;
 
     const stage = DOC.createElement('div');
     stage.className = 'moss-chat-stage';
@@ -345,23 +562,38 @@
         resize();
       });
     }));
-    chat = { root, stage, observer, resize };
+    chat = { root, mode: 'chat', stage, observer, resize };
     root.prepend(stage);
     resize();
     observer.observe(stage);
     chat.optics = G.__MOSS_CHAT_OPTICS__?.create(stage);
   }
 
-  function setWaveActive(active) {
-    if (active && !waveTimer && !reducedMotion) {
-      wavePhase = 0;
-      drawWave();
+  function syncWaveTimer() {
+    var run = waveActive && !DOC.hidden && !reducedMotion && !disposed;
+    var sched = G.__MOSS_SCHEDULER__;
+    if (sched && typeof sched.setActive === 'function') {
+      if (waveTimer) { clearInterval(waveTimer); waveTimer = null; }
+      sched.setActive('hud-wave', run);
+      return;
+    }
+    if (run && !waveTimer) {
       waveTimer = setInterval(function () { wavePhase += 0.24; drawWave(); }, 130);
-    } else if (!active && waveTimer) {
+    } else if (!run && waveTimer) {
       clearInterval(waveTimer);
       waveTimer = null;
-      drawWave();
     }
+  }
+
+  function setWaveActive(active) {
+    var next = !!active;
+    if (next === waveActive) {
+      syncWaveTimer();
+      return;
+    }
+    waveActive = next;
+    if (waveActive) drawWave();
+    syncWaveTimer();
   }
 
   /* ---------------------------------------------------------------------
@@ -387,50 +619,140 @@
     ensureDarkTheme();
     var stack = qs('.sGmPkG_root[data-phase="hero"] .sGmPkG_body:not(.sGmPkG_embeddedBody) .sGmPkG_composerHero');
     var frame = qs('.cZt04W_frame');
+    if (frameEl !== frame) {
+      frameEl?.removeAttribute('data-moss-home');
+      frameEl = frame;
+    }
+    var home = stack ? '1' : '0';
     if (frame) {
-      var home = stack ? '1' : '0';
       if (frame.getAttribute('data-moss-home') !== home) frame.setAttribute('data-moss-home', home);
       mountStageHud(home);
+    } else if (statusEl && lastHome !== home) {
+      lastHome = home;
+      statusEl.setAttribute('data-moss-home', home);
     }
+    syncStatus();
     if (!stack) {
       G.__MOSS_AMBIENCE__?.setHome?.(null);
-      var stale = qs('.moss-hero-art');
-      if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
-      setWaveActive(false);
-      setChat(findChatRoot());
+      if (heroArtEl && heroArtEl.parentNode) heroArtEl.parentNode.removeChild(heroArtEl);
+      else {
+        var stale = qs('.moss-hero-art');
+        if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+      }
+      heroArtEl = null;
+      lastHeadlineEl = null;
+      lastHeadlineText = '';
+      setChat(findConversationShell());
       return;
     }
     detachChat();
-    setWaveActive(true);
-    var art = stack.querySelector(':scope > .moss-hero-art');
+    var art = (heroArtEl && heroArtEl.parentNode === stack) ? heroArtEl : stack.querySelector(':scope > .moss-hero-art');
     if (!art) {
       var holder = DOC.createElement('div');
       holder.innerHTML = buildLensMarkup();
       art = holder.firstElementChild;
       if (art) stack.insertBefore(art, stack.firstChild);
     }
+    heroArtEl = art;
     G.__MOSS_AMBIENCE__?.setHome?.(stack.closest('.sGmPkG_root'), qs('.moss-lens-svg', art));
     // Match the mock-up copy while keeping the stock animated whale + preview badge.
     var headline = qs('.rLvTMG_headline', stack);
     if (headline) {
-      var spans = headline.querySelectorAll('span');
-      for (var i = 0; i < spans.length; i++) {
-        var el = spans[i];
-        if (el.children.length === 0 && el.textContent === '探索未至之境') {
-          el.textContent = '探索未知之境';
-          if (rewrittenHeadlines.indexOf(el) < 0) rewrittenHeadlines.push(el);
+      var ht = headline.textContent;
+      if (headline !== lastHeadlineEl || ht !== lastHeadlineText) {
+        if (ht && ht.indexOf('探索未至之境') >= 0) {
+          var spans = headline.querySelectorAll('span');
+          for (var i = 0; i < spans.length; i++) {
+            var el = spans[i];
+            if (el.children.length === 0 && el.textContent === '探索未至之境') {
+              el.textContent = '探索未知之境';
+              el.setAttribute('data-moss-rewritten', '');
+            }
+          }
         }
+        lastHeadlineEl = headline;
+        lastHeadlineText = headline.textContent;
       }
     }
     /* Keep the stock preview badge copy verbatim. */
   }
 
-  function scheduleScan() {
-    if (disposed || scanTimer) return;
+  function isOwnNode(node) {
+    if (!node) return false;
+    var el = node.nodeType === 1 ? node : node.parentNode;
+    if (!el || el.nodeType !== 1) return false;
+    if (statusEl && (el === statusEl || statusEl.contains(el))) return true;
+    if (stageHudEl && (el === stageHudEl || stageHudEl.contains(el))) return true;
+    if (heroArtEl && (el === heroArtEl || heroArtEl.contains(el))) return true;
+    if (chat && chat.stage && (el === chat.stage || chat.stage.contains(el))) return true;
+    return false;
+  }
+
+  function isStreamingSubtree(node) {
+    if (!chat || !chat.root || !chat.root.isConnected) return false;
+    var el = node && (node.nodeType === 1 ? node : node.parentNode);
+    if (!el || el.nodeType !== 1 || typeof el.closest !== 'function') return false;
+    return !!(el.closest('.rUrhLW_frame, [data-slot="conversation.chat.flow"]'));
+  }
+
+  function isRelevantMutationList(mutations) {
+    if (!mutations || !mutations.length) return false;
+    for (var i = 0; i < mutations.length; i++) {
+      var m = mutations[i];
+      if (!m) continue;
+      if (isOwnNode(m.target)) continue;
+      if (m.type === 'attributes') return true;
+      if (m.type === 'childList') {
+        if (isStreamingSubtree(m.target)) {
+          // Ignore pure message/token streaming mutations while already attached to chat shell.
+          var added = m.addedNodes;
+          var removed = m.removedNodes;
+          var shellTouched = false;
+          for (var a = 0; added && a < added.length; a++) {
+            var an = added[a];
+            if (an.nodeType === 1 && an.matches && an.matches('.sGmPkG_root, .sGmPkG_composerHero, .sGmPkG_viewTabs, .cZt04W_frame, [data-phase]')) {
+              shellTouched = true; break;
+            }
+          }
+          if (!shellTouched) {
+            for (var r = 0; removed && r < removed.length; r++) {
+              var rn = removed[r];
+              if (rn.nodeType === 1 && rn.matches && rn.matches('.sGmPkG_root, .sGmPkG_composerHero, .sGmPkG_viewTabs, .cZt04W_frame, [data-phase]')) {
+                shellTouched = true; break;
+              }
+            }
+          }
+          if (!shellTouched) continue;
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function scheduleScan(mutations) {
+    if (disposed || DOC.hidden || scanTimer) return;
+    if (mutations && !isRelevantMutationList(mutations)) return;
     scanTimer = setTimeout(function () {
       scanTimer = null;
-      try { reconcile(); } catch (_) {}
+      if (!DOC.hidden) { try { reconcile(); } catch (_) {} }
     }, 70);
+  }
+
+  function onKeyDown(e) {
+    if (disposed || !e || e.key !== 'F11' || e.repeat || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    try {
+      if (DOC.fullscreenElement) {
+        e.preventDefault();
+        var exit = DOC.exitFullscreen && DOC.exitFullscreen();
+        if (exit && typeof exit.catch === 'function') exit.catch(function () {});
+      } else if (DOC.fullscreenEnabled && DOC.documentElement && DOC.documentElement.requestFullscreen) {
+        e.preventDefault();
+        var enter = DOC.documentElement.requestFullscreen();
+        if (enter && typeof enter.catch === 'function') enter.catch(function () {});
+      }
+    } catch (_) {}
   }
 
   function mountApp() {
@@ -442,18 +764,29 @@
         DOC.body.appendChild(statusEl);
       }
       sysEl = statusEl.querySelector('.moss-sys');
+      cpuEl = statusEl.querySelector('[data-moss-cpu]');
+      gpuEl = statusEl.querySelector('[data-moss-gpu]');
+      memEl = statusEl.querySelector('[data-moss-mem]');
+      netEl = statusEl.querySelector('[data-moss-net]');
       clockEl = statusEl.querySelector('[data-moss-clock]');
       waveEl = statusEl.querySelector('.moss-wave path');
       try { reducedMotion = !!(WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { reducedMotion = false; }
-      tickClock();
-      drawWave();
-      clockTimer = setInterval(tickClock, 1000);
+      if (G.__MOSS_SCHEDULER__ && typeof G.__MOSS_SCHEDULER__.add === 'function') {
+        G.__MOSS_SCHEDULER__.add('hud-wave', {
+          intervalMs: 130,
+          active: false,
+          fn: function () { wavePhase += 0.24; drawWave(); }
+        });
+      }
+      observeStatus();
       reconcile();
+      startBackgroundTimers();
       try {
         observer = new MutationObserver(scheduleScan);
-        observer.observe(DOC.body, { childList: true, subtree: true, attributeFilter: ['data-phase'] });
+        observer.observe(DOC.body, { childList: true, subtree: true, attributeFilter: ['data-phase', 'aria-selected'] });
       } catch (_) { observer = null; }
-      pollTimer = setInterval(function () { try { reconcile(); } catch (_) {} }, 900);
+      DOC.addEventListener('visibilitychange', onVisibilityChange);
+      WIN.addEventListener('keydown', onKeyDown, true);
     }
   }
 
@@ -473,22 +806,43 @@
     disposed = true;
     G.__MOSS_AMBIENCE__?.setHome?.(null);
     if (observer) { try { observer.disconnect(); } catch (_) {} observer = null; }
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-    if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
-    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    statusObserver?.disconnect();
+    statusObserver = null;
+    visibleItems.clear();
+    frameEl?.removeAttribute('data-moss-home');
+    frameEl = null;
+    try { DOC.removeEventListener('visibilitychange', onVisibilityChange); } catch (_) {}
+    try { WIN.removeEventListener('keydown', onKeyDown, true); } catch (_) {}
+    setTelemetryActive(false);
+    stopBackgroundTimers();
+    waveActive = false;
+    if (G.__MOSS_SCHEDULER__ && typeof G.__MOSS_SCHEDULER__.remove === 'function') {
+      G.__MOSS_SCHEDULER__.remove('hud-wave');
+    }
     if (waveTimer) { clearInterval(waveTimer); waveTimer = null; }
     if (statusEl && statusEl.parentNode) statusEl.parentNode.removeChild(statusEl);
-    statusEl = clockEl = waveEl = sysEl = null;
+    statusEl = clockEl = waveEl = sysEl = cpuEl = gpuEl = memEl = netEl = null;
     detachChat();
-    var art = qs('.moss-hero-art');
-    if (art && art.parentNode) art.parentNode.removeChild(art);
-    var stage = qs('.moss-stage-hud');
-    if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
-    for (var i = 0; i < rewrittenHeadlines.length; i++) {
-      var node = rewrittenHeadlines[i];
-      if (node && node.isConnected && node.textContent === '探索未知之境') node.textContent = '探索未至之境';
+    if (heroArtEl && heroArtEl.parentNode) heroArtEl.parentNode.removeChild(heroArtEl);
+    else {
+      var art = qs('.moss-hero-art');
+      if (art && art.parentNode) art.parentNode.removeChild(art);
     }
-    rewrittenHeadlines = [];
+    heroArtEl = null;
+    if (stageHudEl && stageHudEl.parentNode) stageHudEl.parentNode.removeChild(stageHudEl);
+    else {
+      var stage = qs('.moss-stage-hud');
+      if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
+    }
+    stageHudEl = null;
+    lastHome = null;
+    lastHeadlineEl = null;
+    lastHeadlineText = '';
+    lastClockText = lastCpuText = lastGpuText = lastMemText = lastNetText = '';
+    for (var node of DOC.querySelectorAll('[data-moss-rewritten]')) {
+      if (node.textContent === '探索未知之境') node.textContent = '探索未至之境';
+      node.removeAttribute('data-moss-rewritten');
+    }
     try {
       if (originalDarkThemeRead && DOC.body) {
         if (originalDarkTheme) DOC.body.setAttribute('data-ds-dark-theme', '');

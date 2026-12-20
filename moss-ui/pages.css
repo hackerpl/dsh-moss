@@ -1,0 +1,292 @@
+/* Common hardware finishes. Preserve host button sizes, joined edges, disabled
+   states, danger colours and the moving indicator owned by SegmentedTabs. */
+:where(button, a, input, textarea, select, [role="tab"], [role="button"], [role="menuitem"],
+  [role="option"]):focus-visible {
+  outline: 2px solid #ff777c !important;
+  outline-offset: 1px;
+}
+.OgF6mW_button:is(.OgF6mW_primary, .OgF6mW_outline) {
+  corner-shape: bevel;
+  color: white !important;
+  text-shadow: 0 1px 2px #0008;
+  @media (hover: hover) {
+    &:enabled:not([aria-disabled="true"]):hover { filter: brightness(1.19); }
+  }
+  &:enabled:not([aria-disabled="true"]):active { box-shadow: inset 0 2px 6px #0009 !important; }
+}
+.OgF6mW_button.OgF6mW_primary {
+  background: var(--moss-primary) !important;
+  box-shadow: var(--moss-primary-shadow) !important;
+}
+.OgF6mW_button.OgF6mW_outline {
+  background: var(--moss-key) !important;
+  border-color: #0a0b0d !important;
+  box-shadow: var(--moss-key-shadow) !important;
+}
+.OgF6mW_button.OgF6mW_outline:is(.ZgeSMG_danger, .vtidcW_danger, .QzGroq_danger) {
+  color: var(--dsw-alias-state-error-primary) !important;
+  border-color: #a94349 !important;
+  background: linear-gradient(#381e22, #211316) !important;
+}
+.eTQWRq_wrap:not(.KccLNW_searchField > *), .KccLNW_searchField, .KccLNW_instruction, .vtidcW_input, .vtidcW_select {
+  background: var(--moss-well) !important;
+  box-shadow: inset 0 2px 5px #0009, 0 1px #ffffff17 !important;
+  border-color: var(--moss-stroke) !important;
+  border-radius: 7px !important;
+  corner-shape: bevel;
+  caret-color: var(--moss-led);
+  &:is(:focus-within, [aria-expanded="true"]) {
+    border-color: #ff6369 !important;
+    box-shadow: 0 0 0 2px #ff39391c, inset 0 2px 5px #0009 !important;
+    & .eTQWRq_icon { color: #ff777d; }
+  }
+  & input:focus-visible { outline: none !important; }
+}
+.eTQWRq_input::placeholder, .KccLNW_searchField input::placeholder { color: #9a9ca5 !important; }
+.woVeSa_tabs, .KccLNW_filterTabs {
+  background: var(--moss-well) !important;
+  border-radius: 8px !important;
+  corner-shape: bevel;
+  box-shadow: inset 0 1px 4px #0009, 0 1px #ffffff1c, 0 0 0 1px #393a3e;
+}
+.woVeSa_indicator {
+  background: var(--moss-active-art) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+.woVeSa_tab[aria-selected="true"] {
+  color: #fff !important;
+  text-shadow: 0 1px 3px #54060c;
+  font-weight: 600;
+}
+.ej6_Ka_pill, .KccLNW_filterTab {
+  color: #b4b7bf !important;
+  border-radius: 5px !important;
+  corner-shape: bevel;
+}
+.ej6_Ka_pill.ej6_Ka_interactive { background: #ffffff08; box-shadow: inset 0 0 0 1px #ffffff1a; }
+@media (hover: hover) {
+  :is(.ej6_Ka_interactive, .KccLNW_filterTab, .woVeSa_tab):enabled:hover {
+    background-color: #ffffff0c;
+    color: #fff !important;
+  }
+}
+.ej6_Ka_pill.ej6_Ka_active, .KccLNW_filterTab.KccLNW_filterTabActive {
+  background: linear-gradient(#94232c, #561219) !important;
+  box-shadow: inset 0 -2px var(--moss-led), inset 0 0 0 1px #ff727780 !important;
+  color: #fff !important;
+}
+
+/* Primary workspaces. The glass belongs to the viewport, while headings
+   scroll with their contents. Do not pin a second bar over DSH's sticky one. */
+.KccLNW_page, .ZgeSMG_page, .gbk76G_page {
+  --dsw-alias-label-tertiary: #a4a7af;
+  --dsw-alias-label-caption: #969ba4;
+  --dsh-scrollbar-thumb: #656a74;
+  --dsh-scrollbar-thumb-hover: #8b919d;
+  --moss-head: var(--moss-title-art) center / 100% 100% no-repeat;
+  background: var(--moss-glass-art) center / 100% 100% no-repeat #202124 !important;
+  font-family: var(--moss-sans);
+}
+.KccLNW_pageHeading, .gbk76G_pageHeading {
+  margin-inline: -16px;
+  padding: calc(22px + var(--dsh-frame-top-clearance, 0px)) 22px 20px;
+  background: var(--moss-head);
+}
+.KccLNW_pageHeading h1, .gbk76G_headingText h1, .ZgeSMG_pageTitle {
+  font-weight: 700 !important;
+  color: #faf8f6;
+  letter-spacing: .035em;
+  text-shadow: 0 1px 3px #030405;
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 1.36em;
+    height: .9em;
+    margin: 0 .72em 0 .25em;
+    transform: skewX(-31deg);
+    vertical-align: -.06em;
+    background: repeating-linear-gradient(90deg, var(--moss-led) 0 .36em, transparent .36em .5em);
+  }
+}
+@media (max-width: 600px) {
+  .KccLNW_pageHeading, .gbk76G_pageHeading { margin-inline: -10px; padding: calc(16px + var(--dsh-frame-top-clearance, 0px)) 14px 16px; gap: 10px; }
+  .KccLNW_pageHeading h1::before, .gbk76G_headingText h1::before, .ZgeSMG_page .ZgeSMG_pageTitle::before { display: none; }
+}
+.ZgeSMG_pageBar[data-natural]::before {
+  background: var(--moss-head), #101113 !important;
+  padding-bottom: 12px;
+  box-sizing: content-box;
+}
+
+.ZgeSMG_pageBar[data-natural]::after { border: 0 !important; }
+.ZgeSMG_moreHead, .ZgeSMG_detailTop {
+  background: var(--moss-head);
+  padding-inline: 20px;
+  padding-bottom: 16px;
+  box-sizing: border-box;
+}
+/* Keep the breadcrumb and the native drag region together. A separate
+   recessed section holds plugin settings and their validation messages. */
+.ZgeSMG_detail .ZgeSMG_detailTop {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 12px;
+  padding-inline: clamp(18px, 4vw, 46px);
+}
+.ZgeSMG_detailTop .ZgeSMG_detailHead {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  margin: 0;
+  min-width: 0;
+}
+.ZgeSMG_detailHead .ZgeSMG_cardIcon { width: 36px; height: 36px; }
+.ZgeSMG_detailHead .ZgeSMG_detailActions { flex-wrap: wrap; max-width: 100%; }
+.ZgeSMG_detailTitle, .uacJ3W_detailTitle, .uacJ3W_dialog .FY41aW_title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ZgeSMG_detailMain .ZgeSMG_detailTitle { font-weight: 650; letter-spacing: .035em; }
+.ZgeSMG_detailSection[data-plugin-config]:not(:empty) {
+  background: var(--moss-plate);
+  box-shadow: var(--moss-rim);
+  border-radius: 10px;
+  corner-shape: bevel;
+  padding: 6px clamp(12px, 2vw, 24px) 20px;
+  --dsw-alias-bg-layer-1: #121316;
+  --dsw-alias-bg-layer-3: #17181b;
+  --dsw-alias-border-l4: var(--moss-stroke);
+}
+.ZgeSMG_detailSection[data-plugin-config] :is(.z5BpVa_heading, .Gv0uya_sectionTitle) {
+  border-left: 3px solid var(--moss-led);
+  padding-inline-start: 9px;
+  letter-spacing: .04em;
+}
+.ZgeSMG_groupHead, .KccLNW_recommendationsHeading, .gbk76G_summaryHead, .ZgeSMG_sectionHead {
+  background:
+    repeating-linear-gradient(90deg, #aeb1b74a 0 1px, transparent 1px 6px) left bottom / 75px 4px no-repeat,
+    linear-gradient(90deg, #797b80, #45474e 32%, transparent) left bottom / 100% 1px no-repeat;
+  padding-bottom: 9px;
+}
+.UKqyGq_heading, .ZgeSMG_groupTitle, .KccLNW_recommendationsHeading, .gbk76G_summaryCount, .ZgeSMG_sectionTitle {
+  font-weight: 600 !important;
+  color: #e1e2e6 !important;
+  letter-spacing: .04em;
+}
+.ZgeSMG_cards, .uacJ3W_cards, .KccLNW_listRows, .gbk76G_cards, .UKqyGq_list { row-gap: 8px !important; }
+.UKqyGq_row, .ZgeSMG_card, .uacJ3W_card, .gbk76G_card, .KccLNW_row, .KccLNW_recommendation,
+.dshNextPluginCard, .dshDesktopSettingsChoice, .vtidcW_choice, .vtidcW_botCard {
+  border-radius: 9px !important;
+  corner-shape: bevel;
+  background: var(--moss-plate) !important;
+  box-shadow: var(--moss-rim) !important;
+  transition: box-shadow .15s ease;
+  @media (hover: hover) {
+    &:hover {
+      background: linear-gradient(98deg, #402328, #242529 42%, #1c1d21) !important;
+      box-shadow: inset 3px 0 var(--moss-led), inset 0 0 0 1px #b4484d, var(--moss-rim) !important;
+    }
+  }
+  &:focus-within { box-shadow: inset 0 0 0 1px #ff7a7e, var(--moss-rim) !important; }
+}
+.UKqyGq_icon, .ZgeSMG_cardIcon, .uacJ3W_icon, .gbk76G_cardIcon, .KccLNW_tile, .KccLNW_rowGlyph {
+  background: var(--moss-well) !important;
+  box-shadow: inset 0 1px 4px #0009, 0 1px #ffffff24;
+  border-radius: 7px !important;
+  corner-shape: bevel;
+}
+.ZgeSMG_cardTitle, .uacJ3W_cardOpen, .gbk76G_cardOpen, .KccLNW_recommendationTitle, .KccLNW_rowTitle {
+  color: #f6f5f3;
+  font-weight: 600;
+}
+.ZgeSMG_cardDesc, .gbk76G_cardDesc, .uacJ3W_description, .KccLNW_recommendationDescription {
+  color: #b8bbc3 !important;
+}
+.ZgeSMG_statusTag:is([data-tone="neutral"], [data-tone="outline"]), .gbk76G_statusTag, .dshDesktopSettingsBadge {
+  background: #ffffff0b !important;
+  box-shadow: inset 0 0 0 1px #ffffff26;
+  color: #ced1d9 !important;
+  border-radius: 4px !important;
+}
+.ZgeSMG_facts, .uacJ3W_facts, .ZgeSMG_versionPanel, .KccLNW_delivery, .gbk76G_summary {
+  background: var(--moss-plate) !important;
+  border-color: var(--moss-stroke) !important;
+  box-shadow: var(--moss-rim);
+}
+.ZgeSMG_crumb, .uacJ3W_crumb, .uacJ3W_link, .ZgeSMG_groupMore { color: #ff8589 !important; }
+
+.vtidcW_choice[aria-checked="true"] {
+  background: linear-gradient(105deg, #481e23, #241b1e) !important;
+  box-shadow: inset 3px 0 var(--moss-led), inset 0 0 0 1px #ff757b !important;
+}
+
+/* Automation. Let long instructions, relative times and filters wrap.
+   Host selection and warning states stay distinct from hover. */
+.KccLNW_filterTabs { padding: 4px; gap: 4px !important; }
+.KccLNW_recommendationGrid { row-gap: 10px !important; }
+.KccLNW_recommendationsHeading { padding-inline: 0 !important; margin-bottom: 12px !important; }
+.KccLNW_tile, .KccLNW_tileGlyph, .KccLNW_whenGlyph { color: #ff6f74 !important; }
+.KccLNW_recommendationWhen, .KccLNW_nextRun, .KccLNW_deliveryTime, .gbk76G_metadata, .ZgeSMG_versionNumber {
+  font-variant-numeric: tabular-nums;
+}
+.KccLNW_emptyIllustration, .gbk76G_emptyGlyph {
+  --dsw-alias-illustration-background: #71262d40;
+  --dsw-alias-illustration-backing: #383a40;
+  --dsw-alias-illustration-surface: #62656c;
+  --dsw-alias-illustration-inset: #231417;
+  --dsw-alias-illustration-detail: #ff666c;
+  --dsw-alias-illustration-shadow: #bd3e4840;
+  color: #b8bcc6 !important;
+  filter: drop-shadow(0 0 16px #ff414628);
+}
+.KccLNW_empty .KccLNW_emptyTitle { color: #c3c6ce; }
+.KccLNW_row.KccLNW_selectedRow {
+  background: linear-gradient(105deg, #53191f, #23191c) !important;
+  box-shadow: inset 3px 0 var(--moss-led), inset 0 0 0 1px #9d3639 !important;
+}
+.KccLNW_detail {
+  background: var(--moss-glass-art) center / 100% 100% no-repeat #111215 !important;
+  box-shadow: -4px 0 12px #0008;
+}
+.KccLNW_saveFooter, .KccLNW_hostSessionFooter, .jKUhda_panel, .CmlnIG_list {
+  background: var(--moss-plate) !important;
+  box-shadow: var(--moss-rim);
+}
+.WLMPsa_option.WLMPsa_selected, .oVhOuG_cell.oVhOuG_selected {
+  color: #fff !important;
+  background: var(--moss-primary) !important;
+}
+
+/* Give the two setup screens a focal point. Use the host's own glyph and
+   action, including its accessible name. Keep error/retry views separate. */
+.gbk76G_empty[role="status"], .uacJ3W_empty:has(.uacJ3W_emptyTitle) {
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  margin: clamp(12px, 8vh, 80px) auto 0;
+  padding: clamp(24px, 5vh, 52px) 20px;
+  border-radius: 16px;
+  corner-shape: bevel;
+  background:
+    repeating-linear-gradient(90deg, #797b82 0 1px, transparent 1px 6px) center bottom 8px / 79px 4px no-repeat,
+    radial-gradient(ellipse at 50% 28%, #e7202e14, transparent 55%), var(--moss-well);
+  box-shadow: inset 0 0 0 1px #4b4c51, inset 0 4px 16px #0007, 0 1px #ffffff21;
+  & :is(h2, .uacJ3W_emptyTitle) {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--moss-ink);
+  }
+  & > p:not(.uacJ3W_emptyTitle) { color: #b5b7c0; }
+  & > :is(.gbk76G_emptyGlyph, svg, [role="img"]) {
+    box-sizing: content-box;
+    width: 32px;
+    height: 32px;
+    padding: 20px;
+    border-radius: 50%;
+    color: #ff797e !important;
+    background:
+      radial-gradient(circle closest-side, #151619 77%, #626366 79%, #0d0d10 81% 92%, transparent 94%),
+      conic-gradient(var(--moss-led) 0 12%, #66686e 12% 48%, var(--moss-led) 48% 60%, #66686e 60%);
+    box-shadow: 0 0 0 3px #08080a, 0 0 0 4px #525359, 0 3px 15px #000a;
+  }
+}

@@ -5,15 +5,19 @@
   "publishConfig": { "access": "public" },
   "type": "module",
   "license": "MIT",
+  "icon": "icon.svg",
+  "homepage": "https://github.com/hackerpl/dsh-moss#readme",
+  "bugs": { "url": "https://github.com/hackerpl/dsh-moss/issues" },
   "keywords": ["dsh-plugin", "deepseek-harness", "theme", "moss", "dark-theme"],
   "engines": {
+    "node": ">=20",
     "dsh": ">=0.3.0-rc.3 <0.4.0-0"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/hackerpl/dsh-moss.git"
+    "url": "git+https://github.com/hackerpl/dsh-moss.git"
   },
-  "description": "Red MOSS Theme: a MOSS-inspired visual skin for DSH — mechanical-eye boot sequence, steel-blue/vermilion UI and a subtle optical chat backdrop with static fallback. Unofficial fan work inspired by The Wandering Earth.",
+  "description": "Unofficial MOSS theme for DeepSeek Harness with a mechanical-eye startup screen, a live host monitor and WebGL effects that pause when hidden. Inspired by The Wandering Earth.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -26,11 +30,15 @@
     "index.js",
     "client.js",
     "desktop-patch.js",
-    "boot",
+    "boot/head.html",
+    "boot/boot.js",
     "cordis.patch.yml",
-    "locale/*.json",
-    "docs",
-    "icon.svg"
+    "locale/zh.json",
+    "locale/en.json",
+    "docs/DETAIL.md",
+    "docs/preview.svg",
+    "icon.svg",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "dsh": {
     "manifestVersion": 1,

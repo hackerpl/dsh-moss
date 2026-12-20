@@ -1,0 +1,546 @@
+/* Full-width conversation tabs (Trajectory, Context, Fleet, Memory, Stats).
+   Header, tab rail and overlaid composer reuse chat-controls.css via
+   [data-moss-view]. Keep camera optics off these views so tables, timelines
+   and inspectors retain the full column width and native scrolling. */
+.sGmPkG_root[data-moss-view] {
+  container: moss-chat / inline-size;
+  box-sizing: border-box;
+  isolation: isolate;
+  overflow: hidden;
+  --moss-split: 0px;
+  --moss-tray-overhang: 0px;
+  background: var(--moss-panel-art) center / 100% 100% no-repeat #08090a !important;
+  & .sGmPkG_header { z-index: 1; }
+  & .sGmPkG_header:not(.sGmPkG_headerBlank)::before {
+    inset: 0 min(2.2cqi, 24px) auto 0;
+  }
+  & .sGmPkG_tabs {
+    margin-inline-start: 0;
+    width: calc(100% - min(19px, 1.75cqi));
+  }
+  & .sGmPkG_body:not(.sGmPkG_embeddedBody) {
+    isolation: isolate;
+    background: var(--moss-glass-art) center / 100% 100% no-repeat #121316 !important;
+    --dsh-composer-card-max-width: calc(var(--dsh-chat-content-width) + 126px);
+    --dsh-composer-side-clearance: 4px;
+  }
+  & .sGmPkG_scrollBody {
+    margin-inline-end: 0;
+  }
+  & .sGmPkG_composerSeat:has(.VbV8-q_root) {
+    background: linear-gradient(transparent, #0f1013eb 16px);
+  }
+  & .sGmPkG_composerSeat:not(:has(.VbV8-q_root)) {
+    padding-top: 0;
+    background: transparent !important;
+  }
+}
+
+/* ==========================================================================
+   Trajectory view (dsh-client-ui-trajectory)
+   Keep virtualized row heights, sticky header, split resizing and span hues.
+   ========================================================================== */
+._3keQsq_root {
+  background: transparent !important;
+  color: var(--moss-ink);
+  font-family: var(--moss-sans);
+  & .eu36ra_root {
+    background: linear-gradient(180deg, #212226, #15161a) !important;
+    border-bottom: 1px solid var(--moss-stroke) !important;
+    box-shadow: inset 0 1px #ffffff1c, 0 2px 6px #0006;
+  }
+  & .eu36ra_toggle {
+    color: #c2c5cd;
+    border-radius: 5px;
+    corner-shape: bevel;
+    border: 1px solid transparent;
+    &:hover {
+      color: #fff;
+      background: #ffffff0e;
+      border-color: #ffffff1f;
+    }
+    &[aria-pressed="true"] {
+      color: #fff;
+      background: linear-gradient(#6e2027, #411216);
+      border-color: #b44a50;
+      box-shadow: inset 0 -2px var(--moss-led), inset 0 1px #ff8f9250;
+    }
+  }
+  & .eu36ra_control {
+    color: #c0c3cb;
+    &:is([aria-checked="true"], [aria-pressed="true"]) { color: #fff; }
+  }
+  & .eu36ra_search {
+    background: var(--moss-well) !important;
+    border-color: var(--moss-stroke) !important;
+    border-radius: 6px;
+    corner-shape: bevel;
+    box-shadow: inset 0 1px 4px #000a, 0 1px #ffffff14;
+    &:focus-within {
+      border-color: #ff6369 !important;
+      box-shadow: 0 0 0 2px #ff363f24, inset 0 1px 4px #000a;
+    }
+    & .eu36ra_searchInput { caret-color: var(--moss-led); }
+  }
+  & .xnCbgG_root {
+    border-bottom: 1px solid var(--moss-stroke) !important;
+    background: #101114;
+  }
+  & .xnCbgG_plot {
+    background:
+      repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 48px),
+      var(--moss-well) !important;
+    box-shadow: inset 0 2px 6px #0009;
+  }
+  & .xnCbgG_labels {
+    background: #141518;
+    border-right: 1px solid var(--moss-stroke) !important;
+    color: #a9adb6;
+    font-family: var(--moss-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  & .xnCbgG_turnBoundary { background: #5a5d64; }
+  & .xnCbgG_earlierHistory {
+    background: linear-gradient(to right, #18191d, transparent);
+    color: #cfd2da;
+  }
+  & .xnCbgG_empty { color: #9fa4ae; letter-spacing: .04em; }
+  & .xnCbgG_selection {
+    background: #ff363f20;
+    box-shadow: -100vw 0 0 100vw #07080a99, 100vw 0 0 100vw #07080a99;
+  }
+  & .xnCbgG_selectionEdges::before,
+  & .xnCbgG_selectionEdges::after,
+  & .xnCbgG_hoverLine {
+    background: var(--moss-led);
+  }
+  & .xnCbgG_span[data-timeline-span="user"] { background: #ff4f56; }
+  & .xnCbgG_span[data-current="true"] {
+    box-shadow: 0 0 0 1px #0d0e11, 0 0 0 2px var(--moss-led);
+  }
+  & .xnCbgG_span[data-hovered="true"]:not([data-current="true"]) {
+    box-shadow: 0 0 0 1px #0d0e11, 0 0 0 2px #ff858a;
+  }
+  & ._8rjNda_split {
+    background: transparent !important;
+    --dsh-scrollbar-thumb: #5c616b;
+    --dsh-scrollbar-thumb-hover: #858b97;
+  }
+  & ._8rjNda_table {
+    background: #0f1013cc !important;
+    --trajectory-turn-accent: #ff3f4645;
+  }
+  & ._8rjNda_table th {
+    background: linear-gradient(180deg, #25262b, #17181c) !important;
+    border-bottom: 1px solid var(--moss-stroke) !important;
+    box-shadow: inset 0 1px #ffffff16;
+    color: #c8cbd2;
+    font-weight: 600;
+    letter-spacing: .03em;
+  }
+  & ._8rjNda_table td {
+    border-bottom-color: #ffffff10 !important;
+  }
+  & ._8rjNda_table tbody tr:not([data-collapsed-summary]):not([data-virtual-spacer]):not([data-history-load]):not([data-selected="true"]):hover {
+    background: #ffffff0c !important;
+  }
+  & ._8rjNda_table tbody tr[data-selected="true"] {
+    background: linear-gradient(90deg, #5e1b2266, #2b181b44 65%, transparent) !important;
+    box-shadow: inset 3px 0 var(--moss-led);
+  }
+  & ._8rjNda_historyLoadingBar,
+  & ._8rjNda_historyLoadButton {
+    background: #17181c !important;
+    color: #c4c7d0;
+    border-bottom-color: var(--moss-stroke) !important;
+  }
+  & ._8rjNda_details {
+    background: linear-gradient(160deg, #1b1c20f5, #101114fa) !important;
+    border-left: 1px solid var(--moss-stroke) !important;
+    box-shadow: inset 1px 0 #ffffff12, -8px 0 24px #0007;
+  }
+  & ._8rjNda_detailsHeader {
+    background: var(--moss-plate);
+    border-bottom: 1px solid var(--moss-stroke) !important;
+  }
+  & ._8rjNda_close {
+    border-radius: 5px;
+    corner-shape: bevel;
+    &:hover {
+      background: var(--moss-key);
+      box-shadow: inset 0 0 0 1px #6a6c72;
+      color: #fff;
+    }
+  }
+  & ._8rjNda_detailTabs {
+    background: #131417;
+    border-bottom: 1px solid var(--moss-stroke) !important;
+  }
+  & ._8rjNda_detailTab {
+    color: #aeb2bc;
+    &:hover { color: #fff; background: #ffffff0b; }
+  }
+  & ._8rjNda_detailTabActive {
+    color: #fff !important;
+    font-weight: 600;
+    text-shadow: 0 1px 4px #940b12;
+    &::after { background: var(--moss-led) !important; }
+  }
+  & ._8rjNda_assistantOutput,
+  & ._8rjNda_schema { background: transparent !important; }
+  & ._8rjNda_payload,
+  & ._8rjNda_toolCatalogDefinition {
+    background: #0a0b0d !important;
+    border-top: 1px solid #ffffff0d;
+  }
+}
+
+/* ==========================================================================
+   Stats view (dsh-experimental-client-ui-stats)
+   Keep column layout, tabular alignment and semantic state colors.
+   ========================================================================== */
+.F-VFNG_root {
+  background: transparent !important;
+  color: var(--moss-ink);
+  font-family: var(--moss-sans);
+  & .F-VFNG_thLeft,
+  & .F-VFNG_th {
+    background: linear-gradient(180deg, #25262b, #17181c) !important;
+    border-bottom: 1px solid var(--moss-stroke) !important;
+    box-shadow: inset 0 1px #ffffff16;
+    color: #c8cbd2;
+    font-weight: 600;
+    letter-spacing: .03em;
+  }
+  & .F-VFNG_turnRow {
+    background: #121316d0;
+    &:hover { background: #ffffff0b; }
+  }
+  & .F-VFNG_turnCell,
+  & .F-VFNG_turnMetric,
+  & .F-VFNG_turnDid,
+  & .F-VFNG_promptCellTurn {
+    border-top-color: var(--moss-stroke) !important;
+    border-bottom-color: #ffffff12 !important;
+  }
+  & .F-VFNG_compactionRow td,
+  & .F-VFNG_eventRow td,
+  & .F-VFNG_eventRow,
+  & .F-VFNG_compactionRow {
+    background: #17181cd8 !important;
+    border-bottom-color: #ffffff10 !important;
+  }
+  & .F-VFNG_totalsRow td,
+  & .F-VFNG_totalsRow {
+    background: linear-gradient(180deg, #222327, #15161a) !important;
+    border-top: 1px solid var(--moss-stroke) !important;
+    box-shadow: inset 0 1px #ffffff1c;
+  }
+  & .F-VFNG_countBadge,
+  & .F-VFNG_pill,
+  & .F-VFNG_chip {
+    background: var(--moss-well) !important;
+    border-color: var(--moss-stroke) !important;
+    color: #d6d8df;
+    border-radius: 4px;
+    corner-shape: bevel;
+  }
+  & .F-VFNG_chipOn {
+    background: linear-gradient(#7d2128, #481318) !important;
+    border-color: #ff696f !important;
+    color: #fff !important;
+    box-shadow: inset 0 -1px var(--moss-led);
+  }
+  & .F-VFNG_barTurn,
+  & .F-VFNG_barStep,
+  & .F-VFNG_mix {
+    background: #0d0e11 !important;
+    border-color: var(--moss-stroke) !important;
+  }
+  & .F-VFNG_barTtft { background: #ff7a80; }
+  & .F-VFNG_barDecode { background: var(--moss-led); }
+  & .F-VFNG_answerBody,
+  & .F-VFNG_code {
+    background: #0b0c0f !important;
+    border: 1px solid #35373d;
+  }
+  & .F-VFNG_blockHead {
+    background: var(--moss-plate) !important;
+    border-bottom: 1px solid var(--moss-stroke);
+  }
+  & .F-VFNG_copy,
+  & .F-VFNG_button {
+    background: var(--moss-key) !important;
+    border-color: #090a0c !important;
+    box-shadow: var(--moss-key-shadow);
+    color: #eee !important;
+    border-radius: 5px;
+    corner-shape: bevel;
+    &:hover:not(:disabled) { filter: brightness(1.22); border-color: #b84a4f !important; }
+  }
+  & .F-VFNG_toolbar {
+    border-top-color: var(--moss-stroke) !important;
+  }
+  & .F-VFNG_buttonOff {
+    background: var(--moss-well) !important;
+    border-color: var(--moss-stroke) !important;
+    color: #9ba0aa !important;
+    border-radius: 5px;
+    corner-shape: bevel;
+  }
+}
+
+/* Compact segmented control used in Stats and other DSH toolbars.
+   Keep the sliding transform owned by --dsh-segment-index / count. */
+._7DcaQW_control {
+  background: var(--moss-well) !important;
+  border: 1px solid var(--moss-stroke);
+  border-radius: 7px !important;
+  corner-shape: bevel;
+  box-shadow: inset 0 1px 4px #0009, 0 1px #ffffff16;
+}
+._7DcaQW_indicator {
+  background: linear-gradient(#8d232b, #4f1419) !important;
+  border-radius: 4px !important;
+  corner-shape: bevel;
+  box-shadow: inset 0 -2px var(--moss-led), inset 0 0 0 1px #ff7b8066 !important;
+}
+._7DcaQW_tab[aria-selected="true"] {
+  color: #fff !important;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #48050a;
+}
+
+/* ==========================================================================
+   Context tab & Fleet tab (dsh-context .lc-root / .lc-pulse)
+   Keep all chart, DNA, category and per-agent semantic colors intact.
+   ========================================================================== */
+.lc-root {
+  --lc-subpanel-bg: #121316;
+  --lc-control-track: #0d0e11;
+  --lc-list-stripe: #ffffff06;
+  background: transparent !important;
+  color: var(--moss-ink);
+  font-family: var(--moss-sans);
+  padding: 10px 14px 16px !important;
+  --lc-gap: 8px;
+  & .lc-card {
+    background: var(--moss-plate) !important;
+    border-color: var(--moss-stroke) !important;
+    border-radius: 9px !important;
+    corner-shape: bevel;
+    box-shadow: var(--moss-rim) !important;
+    padding: 9px 11px;
+  }
+  & .lc-card-title {
+    padding-bottom: 6px;
+    background:
+      repeating-linear-gradient(90deg, #aeb1b740 0 1px, transparent 1px 6px) left bottom / 64px 3px no-repeat,
+      linear-gradient(90deg, #62646b, #3a3c42 40%, transparent) left bottom / 100% 1px no-repeat;
+  }
+  & .lc-card-title-text {
+    color: #f4f5f7;
+    letter-spacing: .02em;
+    & svg { color: #ff6e73; }
+  }
+  & .lc-stat {
+    background:
+      linear-gradient(#dddfe3, #777981) center bottom 1px / 1px 5px no-repeat,
+      repeating-linear-gradient(90deg, #92949c99 0 1px, transparent 1px 5px) center bottom 1px / 47px 3px no-repeat,
+      var(--moss-well) !important;
+    border-color: #45474d !important;
+    border-radius: 6px !important;
+    corner-shape: bevel;
+    box-shadow: inset 0 2px 5px #030405a8, 0 1px #ffffff16 !important;
+  }
+  & .lc-stat-value,
+  & .lc-pulse-stat dd,
+  & .lc-kind-n {
+    font-family: var(--moss-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  & .lc-stat-value { color: #fafafa; }
+  & .lc-gran,
+  & .lc-kinds,
+  & .lc-fleet-filters,
+  & .lc-pulse-work-filters {
+    background: var(--moss-well) !important;
+    border-color: var(--moss-stroke) !important;
+    border-radius: 6px !important;
+    corner-shape: bevel;
+    box-shadow: inset 0 1px 4px #0009, 0 1px #ffffff16;
+  }
+  & .lc-gran-btn {
+    color: #b9bcc5;
+    border-radius: 4px;
+    corner-shape: bevel;
+    &:hover:not(:disabled) {
+      background: #ffffff0e;
+      color: #fff;
+    }
+  }
+  & .lc-gran-on,
+  & .lc-gran-on:hover {
+    background: linear-gradient(#8d232b, #4f1419) !important;
+    color: #fff !important;
+    box-shadow: inset 0 -2px var(--moss-led), inset 0 0 0 1px #ff7b8066;
+    text-shadow: 0 1px 2px #400509;
+  }
+  & .lc-searchbox > input,
+  & .lc-fleet-search,
+  & .lc-br-pick {
+    background: var(--moss-well) !important;
+    border-color: var(--moss-stroke) !important;
+    border-radius: 5px !important;
+    corner-shape: bevel;
+    box-shadow: inset 0 1px 4px #0009, 0 1px #ffffff14;
+    caret-color: var(--moss-led);
+    &:is(:focus, :focus-within, .lc-br-pick-on) {
+      border-color: #ff696e !important;
+      box-shadow: 0 0 0 2px #ff363f22, inset 0 1px 4px #0009;
+    }
+  }
+  & .lc-br-cat {
+    background: #141519 !important;
+    border-color: #3a3c42 !important;
+    border-radius: 7px;
+    corner-shape: bevel;
+  }
+  & .lc-ts-card {
+    background: #15161a !important;
+    border-color: var(--moss-stroke) !important;
+    border-radius: 7px;
+    corner-shape: bevel;
+  }
+  & .lc-br-retry,
+  & .lc-br-map-btn-on {
+    color: #ff8589 !important;
+  }
+  & .lc-br-map-btn-on {
+    border-color: #ff6369 !important;
+    background: #ff363f1a !important;
+  }
+  & .lc-error-msg {
+    background: var(--moss-well) !important;
+    border-color: #9e3d42 !important;
+  }
+  & .lc-skel-bar,
+  & .lc-skel-donut {
+    background: #23252a !important;
+  }
+  & .lc-recom {
+    --lc-recom-accent: #ff6369;
+    background: linear-gradient(120deg, #222328, #16171b) !important;
+    border-color: var(--moss-stroke) !important;
+    border-radius: 9px !important;
+    corner-shape: bevel;
+    box-shadow: var(--moss-rim);
+  }
+  & .lc-recom-promo {
+    background: #ff363f12 !important;
+    border-color: #ff5b614d !important;
+    color: #ffc2c4 !important;
+  }
+  & .lc-sys-document-head {
+    background: #15161a !important;
+    border-bottom-color: var(--moss-stroke) !important;
+  }
+  & .lc-sys-document .lc-searchbox-with-tools {
+    background: var(--moss-well) !important;
+    border-color: var(--moss-stroke) !important;
+  }
+  & .lc-agents-chip {
+    background: var(--moss-well) !important;
+    border-color: var(--moss-stroke) !important;
+  }
+  & .lc-card.lc-deferred-skeleton {
+    background: var(--moss-well) !important;
+  }
+}
+
+/* Fleet tab (dsh-context Pulse / 编队). Preserve per-lane hues and running teal. */
+.lc-root > .lc-pulse {
+  --lc-pulse-violet: #ff4f56;
+  --lc-pulse-cyan: #59d9b4;
+  --lc-pulse-line: #4d4f56;
+  & .lc-pulse-header {
+    background:
+      var(--moss-title-art) center / 100% 100% no-repeat,
+      var(--moss-plate) !important;
+    border-color: var(--moss-stroke) !important;
+    border-radius: 10px !important;
+    corner-shape: bevel;
+    box-shadow: var(--moss-rim) !important;
+    &::after {
+      background: linear-gradient(90deg, var(--moss-led), #ff9ea2 32%, transparent 88%);
+      opacity: .9;
+    }
+  }
+  & .lc-pulse-eyebrow { color: #ff7a7f; }
+  & .lc-pulse-beacon i {
+    background: linear-gradient(#ff8a8e, var(--moss-led));
+  }
+  & .lc-pulse-stat {
+    background:
+      linear-gradient(#dddfe3, #777981) center bottom 1px / 1px 4px no-repeat,
+      var(--moss-well) !important;
+    border-color: #46484f !important;
+    border-radius: 6px !important;
+    corner-shape: bevel;
+    box-shadow: inset 0 2px 5px #000a, 0 1px #ffffff14;
+  }
+  & .lc-pulse-inspector {
+    background: linear-gradient(150deg, #1d1e22, #121316) !important;
+    border-color: var(--moss-stroke) !important;
+    border-radius: 9px !important;
+    corner-shape: bevel;
+    box-shadow: var(--moss-rim);
+  }
+  & .lc-pulse-work-group-head {
+    background: #18191d !important;
+    border-bottom-color: var(--moss-stroke) !important;
+  }
+  & .lc-pulse-work-kind-badge {
+    background: var(--moss-well) !important;
+    border-color: var(--moss-stroke) !important;
+  }
+  & .lc-pulse-lane-selected {
+    background: linear-gradient(90deg, #ff363f24, transparent) !important;
+    box-shadow: inset 3px 0 var(--moss-led) !important;
+  }
+  & .lc-pulse-selection {
+    background: #ff363f18 !important;
+    border-color: #ff6b7080 !important;
+  }
+  & .lc-pulse-work-actions button {
+    background: var(--moss-key) !important;
+    border-color: #090a0c !important;
+    box-shadow: var(--moss-key-shadow);
+    corner-shape: bevel;
+  }
+}
+
+/* Builtin Memory tab (dsh-mnemon inside conversation.view). */
+.IIa07q_shell[data-mnemon-surface="builtin"] {
+  background: transparent !important;
+  & .IIa07q_canvas {
+    background: transparent !important;
+  }
+  & .IIa07q_composerNotice {
+    background: var(--moss-plate);
+    border-top: 1px solid var(--moss-stroke);
+    color: #c2c5cd;
+  }
+  & .IIa07q_composerToggle {
+    background: var(--moss-key) !important;
+    border-color: #0a0b0d !important;
+    box-shadow: var(--moss-key-shadow);
+    color: #f1f2f5 !important;
+    border-radius: 5px;
+    corner-shape: bevel;
+    &:hover:not(:disabled) {
+      filter: brightness(1.2);
+      border-color: #b84a4f !important;
+    }
+  }
+}

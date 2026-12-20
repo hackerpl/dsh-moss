@@ -11,6 +11,8 @@
   const TAU = Math.PI * 2;
 
   let live = null; // single instance per page; create() is idempotent
+  const noop = () => {};
+  const finished = { report: noop, ready: noop, fail: noop, dispose: noop };
 
   // ---------- tiny DOM helpers ----------
   const el = (tag, attrs, parent) => {
@@ -41,18 +43,19 @@
   const FRAG = [
     'precision highp float;',
     'uniform vec2 uRes;',
-    'uniform float uEyeR, uGlowR, uTime, uWake, uIris, uBlade, uBeam, uCore;',
-    'uniform float uBreath, uPulse, uFail, uSpin, uScan, uSweep;',
+    'uniform float uEyeR, uTime, uWake, uIris, uBeam, uCore;',
+    'uniform float uFail, uSpin, uScan;',
+    'uniform float uBoost, uInvGlow2, uCoreScale, uBladeIn, uBeamLen, uSweepMask, uSweepPos;',
     '#define PI 3.14159265359',
     'float annulus(float r, float a, float b, float w) {',
     '  return smoothstep(a - w, a, r) * (1.0 - smoothstep(b, b + w, r));',
     '}',
     'void main() {',
+    '  if (uWake <= 0.001) { gl_FragColor = vec4(0.0); return; }',
     '  vec2 p = (gl_FragCoord.xy - uRes * 0.5) / uEyeR;',
     '  float r = length(p);',
     '  float ang = atan(p.y, p.x);',
-    '  float px = 1.0 / uEyeR;',
-    '  float boost = 1.0 + 0.5 * uPulse;',
+    '  float boost = uBoost;',
     '  vec3 col = vec3(0.0);',
     // convex glass + radial red iris (drawn first, blades cover it)
     '  float glassM = 1.0 - smoothstep(0.585, 0.60, r);',
@@ -64,9 +67,8 @@
     '    float radial = 1.0 - smoothstep(0.10, 0.58, r);',
     '    float irisAmt = uIris * radial * (0.30 + 0.34 * conc + 0.18 * fine + 0.30 * streak) * boost;',
     '    g += vec3(1.0, 0.10, 0.07) * irisAmt;',
-    '    g += vec3(1.0, 0.16, 0.10) * exp(-r * r / (2.0 * uGlowR * uGlowR)) * 0.55 * uIris * boost;',
-    '    float cr = r / max(0.085 * uBreath * (1.0 + 0.30 * uPulse), 0.0001);',
-    '    float hot = 1.0 - smoothstep(0.0, 1.0, cr);',
+    '    g += vec3(1.0, 0.16, 0.10) * exp(-r * r * uInvGlow2) * 0.55 * uIris * boost;',
+    '    float hot = 1.0 - smoothstep(0.0, 1.0, r * uCoreScale);',
     '    vec3 coreCol = mix(vec3(0.55, 0.05, 0.03), vec3(1.0, 0.93, 0.88), clamp(uCore, 0.0, 1.0));',
     '    g += coreCol * hot * (0.85 + 0.45 * min(uCore, 1.3)) * uIris;',
     '    vec2 q = (p - vec2(-0.28, 0.36)) * vec2(1.0, 1.7);',
@@ -75,12 +77,11 @@
     '    col += g * glassM;',
     '  }',
     // aperture blades (8 sectors, polygonal opening, slight per-blade shading)
-    '  float bladeIn = mix(0.14, 0.56, clamp(uBlade, 0.0, 1.0));',
     '  float ba = ang + uSpin;',
-    '  float segW = PI / 4.0;',
+    '  float segW = PI * 0.25;',
     '  float seg = mod(ba, segW);',
     '  float idx = floor(ba / segW);',
-    '  float inner = bladeIn + 0.05 * (seg / segW);',
+    '  float inner = uBladeIn + 0.05 * (seg / segW);',
     '  float bladeM = annulus(r, inner, 0.80, 0.008);',
     '  if (bladeM > 0.001) {',
     '    float shade = 0.085 + 0.030 * mod(idx, 2.0) + 0.02 * (0.5 + 0.5 * cos(ang - 0.8));',
@@ -91,15 +92,17 @@
     '    b += vec3(1.0, 0.25, 0.18) * edge2 * 0.12 * uIris;',
     '    col = mix(col, b, bladeM);',
     '  }',
-    // fixed ring with 8 screws
+    // fixed ring with 8 evenly-spaced screws (O(1) nearest-sector lookup)
     '  float ringM = annulus(r, 0.80, 0.90, 0.006);',
     '  if (ringM > 0.001) {',
-    '    float m = 0.10 + 0.05 * pow(0.5 + 0.5 * cos(ang - 0.8), 2.0);',
+    '    float ca = 0.5 + 0.5 * cos(ang - 0.8);',
+    '    float m = 0.10 + 0.05 * ca * ca;',
     '    vec3 rc = vec3(m) * vec3(0.9, 0.95, 1.0);',
-    '    for (int i = 0; i < 8; i++) {',
-    '      float sa = float(i) * PI / 4.0 + 0.35;',
-    '      vec2 sp = vec2(cos(sa), sin(sa)) * 0.85;',
-    '      float d = length(p - sp);',
+    '    float si = floor((ang - 0.35 + segW * 0.5) / segW);',
+    '    float sa = si * segW + 0.35;',
+    '    vec2 sp = vec2(cos(sa), sin(sa)) * 0.85;',
+    '    float d = length(p - sp);',
+    '    if (d < 0.034) {',
     '      float head = 1.0 - smoothstep(0.024, 0.030, d);',
     '      float rim = (1.0 - smoothstep(0.028, 0.034, d)) - head;',
     '      vec2 dirv = vec2(cos(sa + 0.7), sin(sa + 0.7));',
@@ -114,25 +117,31 @@
     '  float shellM = annulus(r, 0.90, 1.0, 0.005);',
     '  if (shellM > 0.001) {',
     '    float brush = 0.012 * sin(ang * 220.0);',
-    '    float m = 0.17 + 0.11 * pow(0.5 + 0.5 * cos(ang - 0.8), 2.0) + brush;',
+    '    float ca = 0.5 + 0.5 * cos(ang - 0.8);',
+    '    float m = 0.17 + 0.11 * ca * ca + brush;',
     '    m *= 0.75 + 0.25 * smoothstep(0.90, 0.95, r);',
     '    vec3 sc = vec3(m) * vec3(0.92, 0.95, 1.0);',
     '    float scan = pow(0.5 + 0.5 * cos(ang - uScan), 24.0);',
     '    sc += vec3(1.0, 0.22, 0.15) * scan * 0.22;',
-    '    float sw = smoothstep(0.0, 0.08, uSweep) * (1.0 - smoothstep(0.92, 1.0, uSweep));',
-    '    float band = exp(-pow((p.x + p.y) - mix(-2.4, 2.4, uSweep), 2.0) * 3.0);',
-    '    sc += vec3(0.9, 0.95, 1.0) * band * 0.30 * sw;',
+    '    if (uSweepMask > 0.0) {',
+    '      float bd = (p.x + p.y) - uSweepPos;',
+    '      float band = exp(-bd * bd * 3.0);',
+    '      sc += vec3(0.9, 0.95, 1.0) * band * 0.30 * uSweepMask;',
+    '    }',
     '    col = mix(col, sc, shellM);',
     '  }',
     // horizontal beam: ~2px white-hot core, ~12px red halo, expands on wake
-    '  float by = abs(p.y);',
-    '  float coreL = exp(-pow(by / (0.9 * px), 2.0));',
-    '  float halo = exp(-pow(by / (5.0 * px), 2.0));',
-    '  float len = mix(0.05, 2.55, clamp(uBeam, 0.0, 1.0));',
-    '  float env = 1.0 - smoothstep(len * 0.45, len, abs(p.x));',
-    '  float inside = 1.0 + 0.7 * (1.0 - smoothstep(0.0, 0.62, abs(p.x)));',
-    '  vec3 beam = (vec3(1.0, 0.22, 0.15) * halo * 0.5 + vec3(1.0, 0.82, 0.76) * coreL * 0.85) * env * inside;',
-    '  col += beam * uBeam * uIris * boost;',
+    '  if (uBeam > 0.001 && uIris > 0.001) {',
+    '    float byPx = abs(p.y) * uEyeR;',
+    '    float cTerm = byPx * 1.1111111;',
+    '    float hTerm = byPx * 0.2;',
+    '    float coreL = exp(-cTerm * cTerm);',
+    '    float halo = exp(-hTerm * hTerm);',
+    '    float env = 1.0 - smoothstep(uBeamLen * 0.45, uBeamLen, abs(p.x));',
+    '    float inside = 1.0 + 0.7 * (1.0 - smoothstep(0.0, 0.62, abs(p.x)));',
+    '    vec3 beam = (vec3(1.0, 0.22, 0.15) * halo * 0.5 + vec3(1.0, 0.82, 0.76) * coreL * 0.85) * env * inside;',
+    '    col += beam * uBeam * uIris * boost;',
+    '  }',
     '  col *= uWake;',
     '  col = mix(col, col * vec3(0.45, 0.18, 0.16), clamp(uFail, 0.0, 1.0));',
     '  gl_FragColor = vec4(col, 1.0);',
@@ -305,17 +314,22 @@
     let renderer = null, scene = null, camera = null, geo = null, mat = null, U = null;
     const initGL = () => {
       if (!T3 || !T3.WebGLRenderer) throw new Error('three unavailable');
-      renderer = new T3.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+      renderer = new T3.WebGLRenderer({ canvas, antialias: true, alpha: true, depth: false, stencil: false, powerPreference: 'low-power' });
       renderer.setClearColor(0x000000, 0);
       scene = new T3.Scene();
+      scene.matrixWorldAutoUpdate = false;
       camera = new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      camera.matrixAutoUpdate = false;
+      camera.updateMatrixWorld();
       U = {
         uRes: { value: new T3.Vector2(1, 1) },
-        uEyeR: { value: 100 }, uGlowR: { value: 0.15 },
-        uTime: { value: 0 }, uWake: { value: 0 }, uIris: { value: 0 },
-        uBlade: { value: 0 }, uBeam: { value: 0 }, uCore: { value: 0 },
-        uBreath: { value: 1 }, uPulse: { value: 0 }, uFail: { value: 0 },
-        uSpin: { value: 0 }, uScan: { value: 0 }, uSweep: { value: 1 }
+        uEyeR: { value: 100 }, uTime: { value: 0 },
+        uWake: { value: 0 }, uIris: { value: 0 },
+        uBeam: { value: 0 }, uCore: { value: 0 },
+        uFail: { value: 0 }, uSpin: { value: 0 }, uScan: { value: 0 },
+        uBoost: { value: 1 }, uInvGlow2: { value: 1 / (2 * 0.15 * 0.15) },
+        uCoreScale: { value: 1 / 0.085 }, uBladeIn: { value: 0.14 },
+        uBeamLen: { value: 0.05 }, uSweepMask: { value: 0 }, uSweepPos: { value: -2.4 }
       };
       geo = new T3.PlaneGeometry(2, 2);
       mat = new T3.ShaderMaterial({
@@ -323,7 +337,10 @@
         transparent: true, depthTest: false, depthWrite: false,
         blending: T3.AdditiveBlending
       });
-      scene.add(new T3.Mesh(geo, mat));
+      const mesh = new T3.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
+      scene.add(mesh);
       renderer.compile(scene, camera);
       resize();
       renderer.render(scene, camera); // throws / context-lost => fallback below
@@ -352,7 +369,8 @@
         renderer.setSize(cw, ch, false);
         U.uRes.value.set(cw * pr, ch * pr);
         U.uEyeR.value = (d / 2) * pr;
-        U.uGlowR.value = Math.min(0.3, Math.max(0.05, 18 / (d / 2)));
+        const glowR = Math.min(0.3, Math.max(0.05, 18 / (d / 2)));
+        U.uInvGlow2.value = 1 / (2 * glowR * glowR);
       }
       if (reduced) render();
     }
@@ -363,6 +381,11 @@
     }
     WIN.addEventListener('resize', resize);
 
+    function smooth01(a, b, x) {
+      const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    }
+
     // ----- render -----
     function render() {
       const t = performance.now() / 1000;
@@ -370,15 +393,17 @@
         U.uTime.value = t;
         U.uWake.value = S.wake;
         U.uIris.value = S.iris;
-        U.uBlade.value = S.blade;
         U.uBeam.value = S.beam;
         U.uCore.value = S.core;
-        U.uBreath.value = S.breath;
-        U.uPulse.value = S.pulse;
         U.uFail.value = S.fail;
         U.uSpin.value = S.bladeSpin;
         U.uScan.value = (S.scan * Math.PI) / 180;
-        U.uSweep.value = S.sweep;
+        U.uBoost.value = 1 + 0.5 * S.pulse;
+        U.uCoreScale.value = 1 / Math.max(0.085 * S.breath * (1 + 0.30 * S.pulse), 0.0001);
+        U.uBladeIn.value = 0.14 + (0.56 - 0.14) * clamp01(S.blade);
+        U.uBeamLen.value = 0.05 + (2.55 - 0.05) * clamp01(S.beam);
+        U.uSweepMask.value = smooth01(0, 0.08, S.sweep) * (1 - smooth01(0.92, 1, S.sweep));
+        U.uSweepPos.value = -2.4 + 4.8 * S.sweep;
         renderer.render(scene, camera);
       } else {
         fbIris.setAttribute('opacity', (0.75 + 0.2 * Math.min(1, S.pulse + 0.3)).toFixed(2));
@@ -570,7 +595,14 @@
         } catch (_) { /* noop */ }
         renderer = null;
       }
+      geo = mat = scene = camera = U = null;
+      ticks.length = 0;
       overlay.remove();
+      // Leave the single-instance guard in place without retaining the detached DOM.
+      if (live?.api === api) {
+        live = { api: finished };
+        if (G.__MOSS_BOOT__ === api) G.__MOSS_BOOT__ = live.api;
+      }
       // keep html[data-moss-failed] after a failure so DSH's failed card stays visible
     }
 
@@ -662,11 +694,13 @@
 
     // ----- safety net: if the boot root disappears without status telling us -----
     let safety = null;
-    const bootRoot = DOC.querySelector('[data-dsh-boot]');
+    let bootRoot = DOC.querySelector('[data-dsh-boot]');
     if (bootRoot && typeof WIN.MutationObserver === 'function') {
       safety = new WIN.MutationObserver(() => {
         if (disposed || readyStarted || failedFlag) { safety.disconnect(); return; }
-        if (!bootRoot.isConnected) { safety.disconnect(); ready(); }
+        if (bootRoot.isConnected) return;
+        bootRoot = DOC.querySelector('[data-dsh-boot]');
+        if (!bootRoot) { safety.disconnect(); ready(); }
       });
       safety.observe(DOC.documentElement, { childList: true, subtree: true });
     }
